@@ -74,3 +74,23 @@
   - V4: the empty band is reduced.
   - All four are resolved.
 - **Next:** an agent R14 re-review of 29ecbf8, which should also judge the overlap-test refinement, then merge. **The human printed-size look is still NOT DONE.**
+
+## Cycle 2 re-review (29ecbf8): CHANGES_REQUIRED; orchestrator rulings
+**Reviewer jobs** (logs under `~/skin-triage-run/review14b/`), all COMPLETED 0:0:
+- 23264: figures 312 passed.
+- 23265: make test 621 passed, 115 tracked files clean.
+- 23266: 16 mutants, 15 killed, 1 survived (mutant h, swapped F6 interval).
+- 23267: probes.
+
+The implementer's numbers reproduce. The overlap test's tick-label exclusion hides no label that matplotlib draws, so that refinement is accepted.
+
+Two normal repair cycles are used, so the orchestrator rules and authorises **one final narrow cycle**:
+- **F1 (high), accepted.** `_fit_inside` returns silently when text is still outside the figure. Re-measure after the loop and raise `ValueError`. Wrap or cap row labels, group names and the F8 contrast. Test with the reviewer's three long inputs.
+- **F2 (medium), accepted.** A copy of an EXAMPLE object with `example=False` draws unstamped. Compare content, not identity, and raise. Test with `deepcopy`.
+- **F3 (medium), accepted.** Pin the exact F6 referral text, so a swapped interval fails.
+- **F4, F5, F6, F7, F9 (low), accepted:** name the PDF test for what it checks; measure the rendered title gap; pin `match="finite"` for NaN and infinity; check explicitly that the F6 interval brackets the observed value; assert 300 dpi in the PNG.
+- **F8 (low), documentation only.** State in the F6 docstring that "observed" is derived from β plus the parts. Task 17 must pass its own observed rate and compare them.
+- **F10, F11:** no change.
+- `explain.py`, F12 and F13 are Task 14 part B, as planned.
+
+After the fix, the same reviewer checks these items only, then merge. **The human printed-size look is still NOT DONE.**
