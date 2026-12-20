@@ -60,13 +60,13 @@ QUESTIONS_72 = {
 }
 
 
-def _with(example, **kv):
+def _with(base, **kv):
     """A copy of the input with keys set (dict keys, or DataFrame attrs)."""
-    if isinstance(example, pd.DataFrame):
-        out = example.copy()
-        out.attrs = {**example.attrs, **kv}
+    if isinstance(base, pd.DataFrame):
+        out = base.copy()
+        out.attrs = {**base.attrs, **kv}
         return out
-    out = copy.deepcopy(example)
+    out = copy.deepcopy(base)
     out.update(kv)
     return out
 
@@ -392,7 +392,9 @@ def test_T14_8_population_is_on_the_figure_and_in_pdf_subject(name, tmp_path):
     pdf = fn(example, tmp_path / name)
     data = pdf.read_bytes()
     assert b"/Subject" in data
-    assert population.encode("ascii") in data
+    # PDF literal strings escape parentheses and backslashes, so the check must too.
+    literal = population.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    assert literal.encode("ascii") in data
     fig = style.build(PLANS[name](example), getattr(plots, f"_draw_{name}"))
     try:
         assert population in [t.get_text() for t in fig.texts]
