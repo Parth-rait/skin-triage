@@ -1,0 +1,32 @@
+# Task ledger. Owner: Opus orchestrator. plan.md 0.3 stays the primary progress board.
+# states: NOT_STARTED READY CLAIMED IMPLEMENTING TESTING REVIEW_PENDING CHANGES_REQUIRED BLOCKED_HUMAN BLOCKED_SYSTEM APPROVED DONE
+# needs: task-level dependencies derived from plan.md 0.3, "Uses"/"Produces" and Part 9 text.
+tasks:
+  1:  {phase: 0, needs: [], state: BLOCKED_HUMAN, owner: orchestrator+user, note: "checklist + DRAFT prereg by agent; registrations, reviewers, supervisor are human"}
+  2:  {phase: 0, needs: [], state: CLAIMED, owner: task-implementer}
+  3:  {phase: 0, needs: [], state: CLAIMED, owner: hpc-engineer}
+  4:  {phase: 1, needs: [2, 3], state: NOT_STARTED}
+  5:  {phase: 1, needs: [4], state: NOT_STARTED}
+  6:  {phase: 1, needs: [2, 3, "4-interface"], state: NOT_STARTED, note: "bootstrap imports fit_threshold"}
+  7:  {phase: 2, needs: [1, 2, 3], state: NOT_STARTED, note: "raw staging of public data started early on user instruction 2026-12-20"}
+  8:  {phase: 2, needs: [2, 7], state: NOT_STARTED, note: "synthetic-label tests may start after 2; T8.6/T8.7 need 7"}
+  9:  {phase: 2, needs: [7, 8], state: NOT_STARTED}
+  10: {phase: 3, needs: [3, 9], state: NOT_STARTED}
+  11: {phase: 3, needs: [3, 9, 10], state: NOT_STARTED, note: "scope check uses DINOv2 features"}
+  12: {phase: 3, needs: [10], state: NOT_STARTED}
+  13: {phase: 3, needs: [3, 9], state: NOT_STARTED}
+  14: {phase: 3, needs: [2], state: NOT_STARTED, note: "templates on EXAMPLE data after 2; ISIC figures need 12"}
+  15: {phase: gate, needs: [4, 5, 6, 9, 10, 11, 12, 13, 14, "supervisor"], state: NOT_STARTED}
+  16: {phase: 4, needs: [15], state: NOT_STARTED}
+  17: {phase: 4, needs: [15], state: NOT_STARTED}
+  18: {phase: 4, needs: [15, 16, 17], state: NOT_STARTED, note: "Holm step needs H1 and H2 p-values"}
+  19: {phase: 4, needs: [15], state: NOT_STARTED}
+  20: {phase: 4, needs: [16, 17, 18, 19], state: NOT_STARTED}
+  21: {phase: 5, needs: [20], state: NOT_STARTED}
+  22: {phase: 5, needs: [21], state: NOT_STARTED}
+  23: {phase: 5, needs: [20], state: NOT_STARTED}
+  24: {phase: 5, needs: [21, 22, 23, "human-publish"], state: NOT_STARTED}
+  25: {phase: 6, needs: [20, "D4"], state: NOT_STARTED, optional: true}
+  26: {phase: 7, needs: [20, "D5"], state: NOT_STARTED, optional: true}
+  27: {phase: 7, needs: [26], state: NOT_STARTED, optional: true}
+  28: {phase: 7, needs: [27], state: NOT_STARTED, optional: true}
