@@ -60,3 +60,25 @@
 4. DDI: clause 1 (personal use) and clause 3 (individual registration), given shared scratch and agents. Who accepts?
 5. DDI clause 7 (not for diagnosis or patient care) and the Task 21 research app.
 6. MIDAS: who reads and accepts the Redivis terms?
+
+## Cycle 1 (05341ac code; e602b42 card line): CHANGES_REQUIRED (PAD card; 2 small items)
+**Implementer:**
+- Red job 23210 (F10).
+- Fresh clone, job 23211: 308 passed; check_tracked 108 files; verify fails on 0 of the 4 tars; milk10k, padufes20 and fitzpatrick17k_c rebuild identically; the F5 mutant is caught.
+- The isic2019 rebuild in job 23211 raised `OSError: [Errno 14] Bad address`. In job 23214, two retries were both byte-identical to the canonical tar.
+
+**Reviewer job 23217** (own fresh clone; log `~/skin-triage-run/review7/logs/r7_cycle1-23217.out`, COMPLETED 0:0):
+- make test: 308 passed, 10 deselected; check_tracked 108 files, no violations.
+- verify(): 0 of 4 tars fail.
+- Three rebuilds byte-identical.
+- The F5 mutant (os.replace bypass) is caught; the F10 mutant (allowlist disabled) is caught; a synthetic `.png` member raises DownloadError.
+- Checksum files, tars and `restricted` values unchanged.
+
+**Licence quotes,** checked against the reviewer's raw login-node copies: F1 (Zenodo and README), F2 (DDI clauses and governing law) and F6 (AIMI) all match.
+
+**Errno 14:** the failure was at `open(out, "wb")` (EFAULT on a Lustre /scratch client), not in the data or code. The failure path is safe: `.part` was removed, nothing was promoted, and the canonical tar is unchanged and verified. **Ruling:** no code change. If it recurs, keep the log and tell the cluster admins.
+
+**Required:**
+1. **PAD card (F8) is wrong.** The static Mendeley HTML does contain the licence ("Licence / CC BY 4.0", the JSON-LD `license` with url `http://creativecommons.org/licenses/by/4.0`, and the full name "Creative Commons Attribution 4.0 International"), datePublished 2020-07-07 and DOI 10.17632/zr7vgbcyr2.1. Quote these and remove the "not quotable" and "not in static copy" claims. "Data in Brief 2020" stays unverified.
+2. ISIC card line 5: say "raised OSError at open(out, 'wb')", not "on write".
+3. Add an explicit `.png` member case to the zip-member tests, plus one docstring line noting that sidecar names are accepted at any depth.
