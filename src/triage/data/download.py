@@ -375,6 +375,7 @@ def zip_image_ids(path: str | Path) -> set[str]:
     """Image ids in an image zip.
 
     Allowed members: .jpg images, directory entries, and the known sidecar files in KNOWN_SIDECAR_NAMES.
+    A sidecar name is accepted at any depth in the archive (the check uses the base name only).
     Any other member raises DownloadError (nothing is skipped silently). Two members for one id
     (original and copy) also raise.
     """

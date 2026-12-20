@@ -5,14 +5,18 @@ Tar: `/scratch/$USER/triage/tars/padufes20.tar`, 3,593,349,120 bytes, sha256 `43
 (recorded in `registry/checksums/padufes20.tar.sha256`). Built and verified by Slurm job 23155. The tar holds the Mendeley zip unchanged.
 
 ## Version and source
-- PAD-UFES-20 (title on the Mendeley page: "PAD-UFES-20: a skin lesion dataset composed of patient data and clinical images collected from smartphones"). Version 1, publication date 7 July 2020 (per the Mendeley page, as fetched by a summary tool; not in the static curl copy). Record: `https://data.mendeley.com/datasets/zr7vgbcyr2/1`. DOI 10.17632/zr7vgbcyr2.1 as recorded in `registry/data_access.md`; the static curl copy of the page does not contain the DOI string, so a person must confirm it in a browser.
+- PAD-UFES-20. Record: `https://data.mendeley.com/datasets/zr7vgbcyr2/1` (fetched with curl on the login node, 20 December 2026, raw HTML saved at `~/skin-triage-run/task7/licence/mendeley_raw.html`, sha256 prefix `6ef1e0f8e0b95e3b`). From that copy:
+  - DOI: `10.17632/zr7vgbcyr2.1` (the page's Related Links also name the article DOI `10.1016/j.compbiomed.2019.103545`).
+  - Publication date: JSON-LD `"datePublished":"2020-07-07T17:18:00.457Z"`, and `"datePublished":"2020-07-07"` in the page state. Version 1.
 - Download: the Mendeley public API "Download All" route (`https://data.mendeley.com/public-api/zip/zr7vgbcyr2/download/1`), fetched on the login node by `slurm/fetch_padufes20.sh`.
 - Raw file and sha256: `configs/datasets.yaml` (dataset `padufes20`) and `registry/checksums/raw_archives.sha256`.
 - Citation: **not verified.** The "Pacheco et al., Data in Brief 2020" attribution in `registry/data_access.md` has not been checked against a primary source. Do not cite it until a person does.
 
-## Licence (not quotable from a curl copy)
-- The Mendeley dataset page (`https://data.mendeley.com/datasets/zr7vgbcyr2/1`) was fetched on the login node with curl on 20 December 2026 (`~/skin-triage-run/task7/licence/mendeley.html`). The page is rendered by JavaScript, and its static HTML does not contain the licence line. The Mendeley public API returned HTTP 502 the same day, so **no licence sentence can be quoted from a curl copy.**
-- A summary fetch (not byte-exact) reported the licence as **CC BY 4.0**. Treat that as unconfirmed until a person opens the page in a browser, reads the Licence heading, and quotes it here with the date read.
+## Licence: CC BY 4.0 (quoted from the raw curl copy, read 20 December 2026)
+From `~/skin-triage-run/task7/licence/mendeley_raw.html`, fetched from `https://data.mendeley.com/datasets/zr7vgbcyr2/1`:
+- Visible heading: `Licence</h2>`, followed by a button showing `<span>CC BY 4.0</span>`.
+- JSON-LD: `"license":{"@type":"CreativeWork","url":"http://creativecommons.org/licenses/by/4.0","text":"CC BY 4.0"}`.
+- Page state: `"licence":{...,"short_name":"CC BY 4.0","full_name":"Creative Commons Attribution 4.0 International",...}`, where `"full_name":"Creative Commons Attribution 4.0 International"` is an exact match.
 
 ## Who may use it
 - Attribution required (CC BY 4.0). Commercial use is not restricted by the licence.

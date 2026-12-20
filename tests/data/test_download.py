@@ -334,7 +334,18 @@ def test_zip_accepts_only_the_known_sidecar_names(tmp_path):
         archive.writestr("d/LICENSE.txt", b"text")
         archive.writestr("attribution.txt", b"text")
         archive.writestr("licenses/CC-BY-NC.txt", b"text")
+        archive.writestr("deeper/still/nested/ATTRIBUTION.txt", b"text")
     assert dl.zip_image_ids(path) == {"ISIC_0000001"}
+
+
+def test_zip_png_member_raises_and_names_it(tmp_path):
+    # Only .jpg images are image members. A .png is not in the allowlist, so it must raise, not be skipped.
+    path = tmp_path / "images.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("d/ISIC_0000001.jpg", b"x")
+        archive.writestr("d/ISIC_0000002.png", b"x")
+    with pytest.raises(DownloadError, match="ISIC_0000002.png"):
+        dl.zip_image_ids(path)
 
 
 def test_zip_unknown_member_raises_and_names_it(tmp_path):
