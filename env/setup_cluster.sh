@@ -12,11 +12,12 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_DIR="${ENV_DIR:-$HOME/envs/triage}"
 
 # ---- ENV_DIR guard: runs before any venv, mkdir or pip command ----
-# Allowed: exactly $HOME/envs/triage, or any path under /scratch/$USER/triage/.
-# Refused: every other path, and any env named aftershock, dl or parc-full.
+# Allowed: exactly $HOME/envs/triage, or exactly one level under /scratch/$USER/triage/envtest/.
+# Refused: everything else (the wheelhouse, raw/, cache/ too), any env named aftershock, dl or
+# parc-full, and any non-empty directory that is not a venv (no pyvenv.cfg).
 RESOLVED_ENV="$(realpath -m -- "$ENV_DIR")"
 ALLOWED_MAIN="$(realpath -m -- "$HOME/envs/triage")"
-ALLOWED_SCRATCH="/scratch/${USER:-unknown}/triage/"
+ALLOWED_TESTDIR="/scratch/${USER:-unknown}/triage/envtest"
 case "$(basename "$RESOLVED_ENV")" in
   aftershock|dl|parc-full)
     echo "REFUSED: ENV_DIR=$RESOLVED_ENV names another project's env ($(basename "$RESOLVED_ENV")). Never touched." >&2
@@ -24,10 +25,14 @@ case "$(basename "$RESOLVED_ENV")" in
 esac
 if [ "$RESOLVED_ENV" = "$ALLOWED_MAIN" ]; then
   :
-elif [[ "$RESOLVED_ENV" == "$ALLOWED_SCRATCH"* ]]; then
+elif [ "$(dirname "$RESOLVED_ENV")" = "$ALLOWED_TESTDIR" ] && [ "$(basename "$RESOLVED_ENV")" != "" ]; then
   :
 else
-  echo "REFUSED: ENV_DIR=$RESOLVED_ENV is not $ALLOWED_MAIN and not under $ALLOWED_SCRATCH" >&2
+  echo "REFUSED: ENV_DIR=$RESOLVED_ENV is not $ALLOWED_MAIN and not exactly one level under $ALLOWED_TESTDIR/" >&2
+  exit 2
+fi
+if [ -d "$RESOLVED_ENV" ] && [ -n "$(ls -A -- "$RESOLVED_ENV")" ] && [ ! -f "$RESOLVED_ENV/pyvenv.cfg" ]; then
+  echo "REFUSED: ENV_DIR=$RESOLVED_ENV exists, is non-empty and has no pyvenv.cfg (not a venv)" >&2
   exit 2
 fi
 echo "ENV_DIR guard OK: $RESOLVED_ENV"
