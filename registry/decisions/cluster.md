@@ -59,3 +59,50 @@
 ## Pending decision
 
 - Using the `msai-ai-dl` / `course` account: **not used** unless the user says so in writing.
+
+## Task 3 smoke test
+
+**Status at 2026-12-20 about 15:34 IST:** environment built and validated. GPU smoke job 23054 is still queued and has **not run**. T3.1 to T3.4 are **not yet run**.
+
+### Environment install
+- **Compute nodes have no outbound internet.** Net-check job 23050 (CPU, cn02) ran to the end, but `curl` could not resolve `pypi.org` or `download-r2.pytorch.org` (curl exit 6). Packages were therefore installed **on the login node**, using the documented exception: `bash env/setup_cluster.sh`, three runs (logs `~/skin-triage-run/logs/setup_login_fallback{,2,3}.log`). The third run exited 0, and `pip check` reported no broken requirements.
+- Venv: `~/envs/triage`, created with `--system-site-packages`. Caches are under `/scratch/parth.rait.pg26/triage/cache/`.
+- Versions: torch 2.13.0+cu130 (`/opt/ohpc/pub/apps/python/3.13.5/lib/python3.13/site-packages/torch/`), torchvision 0.28.0+cu130, timm 1.0.32 (`--no-deps`), huggingface_hub 2.8.0 (`--no-deps`), safetensors 0.8.0 (`--no-deps`), numpy 2.5.1 (system).
+- Extra runtime deps added after checking they were missing: tqdm, requests, and, for huggingface_hub 2.8.0, click, hf-xet and httpx2.
+
+### torchvision choice (evidence)
+Index: `https://download.pytorch.org/whl/cu130/torchvision/`. Wheels are served from `https://download-r2.pytorch.org/whl/cu130/`. Each wheel was downloaded on the login node into `/scratch/parth.rait.pg26/triage/cache/tv/`, and `Requires-Dist: torch` was read from its METADATA with `unzip -p`.
+
+| Candidate (cp313, x86_64) | Requires-Dist torch | Result |
+|---|---|---|
+| 0.27.1+cu130 | `==2.12.1` | rejected |
+| **0.28.0+cu130** | **`==2.13.0`** | **chosen** |
+| 0.29.0+cu130 | `==2.14.0` | rejected |
+| 0.29.1+cu130 | `>=2.14.0` | rejected |
+
+Because the default PyPI index does not carry `torchvision==0.28.0+cu130`, the install step reads the cu130 index with `--extra-index-url` and `--no-deps`.
+
+File count of `~/envs/triage`: **16,984** (limit 30,000), measured by the setup script in job 23052.
+
+### Jobs
+| Job | What | Partition / resources | State | Exit | Node | Log |
+|---|---|---|---|---|---|---|
+| 23050 | Net check (`triage-netcheck`) | rtx, CPU, 1 CPU, 1G, 00:02:00 | COMPLETED | 0 (script end). Both hosts unreachable | cn02 | `~/skin-triage-run/slurm-23050.out` |
+| 23052 | Env validation (`slurm/install_env.sh`, `SKIP_PIP=1`) | rtx, CPU, 4 CPU, 8G, 00:45:00 | COMPLETED | 0:0 | cn02 | `~/skin-triage-run/logs/triage-env-23052.out` |
+| 23054 | GPU smoke (`slurm/smoke.sh`) | rtx, `--gres=gpu:2g.48gb:1`, 4 CPU, 16G, 00:10:00 | **PENDING (Resources)** from 15:12:38 to 15:33:19 (over 20 min). Left queued, not cancelled | not run | not assigned | none yet |
+
+- Job 23052 asserts, all passed: no `torch` or `nvidia*` in the venv site-packages; `torch.__file__` under `/opt/ohpc/`; file count 16,984 < 30,000. It then wrote the READY marker `~/envs/triage/READY`: `2026-12-20 torch=2.13.0+cu130 job=23052`.
+- Why 23054 is waiting: both `2g.48gb` slices on cn02 are in use by other users. cn04 is down. Three other jobs are queued for `gpu:2g.48gb:1`. Nothing is wrong with the script.
+- GPU, driver version, `nvidia-smi -L` output, and T3.1 to T3.3 results are **unknown** until 23054 runs.
+
+### Test status
+- T3.1 (cuda available): **not run**
+- T3.2 (torch under /opt/ohpc/): **partly run**. The CPU job's assert passed, but the GPU-job check has not run
+- T3.3 (timm efficientnet_b3 forward and backward on GPU): **not run**
+- nms on GPU (torchvision op): **not run**
+- T3.4 (file count < 30,000): **pass** (16,984, from job 23052). The GPU-job re-check has not run
+
+### Process note
+The smoke test was written in the same step as the scripts. It was not run to fail first, because no GPU was free to run it on.
+
+Re-run after the GPU job starts: `sbatch slurm/smoke.sh` from `~/skin-triage-run/task3`. Then append the node, GPU, driver, exit code and timings here.

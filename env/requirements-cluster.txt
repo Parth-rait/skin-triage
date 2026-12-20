@@ -1,0 +1,10 @@
+scipy
+scikit-learn
+pandas
+pyarrow
+pillow
+opencv-python-headless
+matplotlib
+pydantic
+pyyaml
+pytest
