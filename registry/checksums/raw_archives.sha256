@@ -1,8 +1,9 @@
-# sha256 of raw files staged on the Plaksha cluster under /scratch/parth.rait.pg26/triage/raw/
-# Written by slurm/download_raw.sh on 2026-12-20 (login-node run, master1). Checksums only, no data.
-# Paths are relative to raw/. Check a file with: cd <raw root> && sha256sum -c <(grep -v '^#' <this file> | grep -v isic_api)
+# sha256 of raw files staged on the Plaksha cluster under /scratch/$USER/triage/raw/ (the cluster user's scratch).
+# Written by slurm/download_raw.sh and slurm/fetch_padufes20.sh on 2026-12-20 (login-node fetch). Checksums only, no data.
+# Paths are relative to /scratch/$USER/triage/raw/. Re-check everything with the CPU job slurm/verify_raw.sh.
 # The two isic_api lines are sha256 of the concatenated JSON pages (page_0000.json ... in page order),
 # not of a single file. The page files themselves stay on scratch.
+# The padufes20/metadata.csv line is a member inside padufes20/zr7vgbcyr2-1.zip, not a separate file.
 5075020b720c8f1b9b7f3ff85326c55ce0435e5906c41fbd338994feef886df1  isic2019/ISIC_2019_Training_Input.zip
 aa88e9638fe4df9ef330dc4ba22fa4bd475c44af692fffb870c73091ab25cdcd  isic2019/ISIC_2019_Training_GroundTruth.csv
 d93994a8ed201d474de9a7af7e17ec30929cbc4a5220659ecbde17cbe83e9316  isic2019/ISIC_2019_Training_Metadata.csv
