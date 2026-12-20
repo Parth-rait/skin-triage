@@ -41,6 +41,7 @@ class Plan:
     """What a figure draws. Built by the plan_fN functions, so tests can check it without drawing."""
 
     title: str
+    population: str
     example: bool
     width: float
     height: float
@@ -108,7 +109,8 @@ def build(plan: Plan, draw: Callable) -> plt.Figure:
     fig.suptitle(plan.title, fontsize=8, x=0.02, ha="left")
     if plan.example:
         fig.text(0.98, 0.99, "EXAMPLE", ha="right", va="top", fontsize=9, fontweight="bold")
-    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    fig.text(0.02, 0.01, plan.population, ha="left", va="bottom", fontsize=6)
+    fig.tight_layout(rect=(0, 0.05, 1, 0.93))
     return fig
 
 
@@ -118,7 +120,10 @@ def save(fig: plt.Figure, plan: Plan, out: Path) -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
     pdf = out.parent / (out.name + ".pdf")
     png = out.parent / (out.name + ".png")
-    meta = {"Title": f"EXAMPLE - {plan.title}" if plan.example else plan.title}
+    meta = {
+        "Title": f"EXAMPLE - {plan.title}" if plan.example else plan.title,
+        "Subject": plan.population,
+    }
     fig.savefig(pdf, metadata=meta)
     fig.savefig(png, dpi=DPI, metadata=meta)
     return pdf

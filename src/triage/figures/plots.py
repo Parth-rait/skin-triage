@@ -2,9 +2,13 @@
 
 Input rules:
 - Every input is a dict or a DataFrame with an explicit `example` flag (True or False). For a DataFrame
-  the flag lives in `df.attrs["example"]`. A missing flag raises. Example inputs are invented data.
+  the fields live in `df.attrs`. A missing flag raises. Example inputs are invented and carry example=True.
+- Every input carries a non-empty `title` (the finding, or for an example the neutral 7.2 question) and a
+  non-empty `population`. Missing or empty raises. The figure never invents either one.
 - A miss-rate point needs its low and high interval. A missing or NaN interval raises, and the point is
   never drawn.
+- Wherever the referral rate is drawn as a point, it needs `referral_low` and `referral_high`, with
+  low <= referral <= high. Otherwise it raises.
 - A group with fewer than `n_min` cancers (configs/study.yaml) is drawn as a labelled "refer everyone"
   row with no point (F5 and F10).
 - Every figure that shows a miss rate also shows the referral rate beside it, except F11.
@@ -30,7 +34,10 @@ from triage.figures.style import (
     render,
 )
 
-TITLES = {
+nan = math.nan
+
+# The neutral 7.2 questions, used only as the titles of the invented example inputs.
+EXAMPLE_TITLES = {
     "F3": "What does a safer threshold cost?",
     "F4": "Does the method work before any shift?",
     "F5": "Does changing the camera break it?",
@@ -41,15 +48,17 @@ TITLES = {
     "F10": "For whom can we promise anything?",
     "F11": "Can the score be read as a probability?",
 }
+EXAMPLE_POPULATION = "invented example population (no real lesions)"
 
-nan = math.nan
-
-# Invented example inputs (plan 7.2). They carry example=True, so every figure drawn from them is stamped.
+# Invented example inputs (plan 7.2). All carry example=True, so every figure drawn from them is stamped.
 
 EXAMPLE_F3 = {
     "example": True,
+    "title": EXAMPLE_TITLES["F3"],
+    "population": EXAMPLE_POPULATION,
     "rows": [
-        {"threshold": t, "miss_rate": m, "miss_low": max(0.0, m - 0.03), "miss_high": m + 0.04, "referral_rate": r}
+        {"threshold": t, "miss_rate": m, "miss_low": max(0.0, m - 0.03), "miss_high": m + 0.04,
+         "referral_rate": r, "referral_low": max(0.0, r - 0.05), "referral_high": min(1.0, r + 0.05)}
         for t, m, r in zip(
             [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
             [0.20, 0.15, 0.11, 0.08, 0.06, 0.045, 0.03, 0.02, 0.01],
@@ -59,9 +68,9 @@ EXAMPLE_F3 = {
 }
 
 
-def _df(rows: list[dict], example: bool) -> pd.DataFrame:
+def _df(rows: list[dict], fig_id: str) -> pd.DataFrame:
     frame = pd.DataFrame(rows)
-    frame.attrs["example"] = example
+    frame.attrs.update(example=True, title=EXAMPLE_TITLES[fig_id], population=EXAMPLE_POPULATION)
     return frame
 
 
@@ -69,26 +78,34 @@ _F4_RNG = np.random.default_rng(0)  # invented draws for the example only
 EXAMPLE_F4 = _df(
     [{"miss_rate": float(m) / 100, "referral_rate": float(r)}
      for m, r in zip(_F4_RNG.binomial(200, 0.05, size=200), _F4_RNG.normal(0.40, 0.02, size=200))],
-    True,
+    "F4",
 )
 
 EXAMPLE_F5 = _df(
     [
         {"model": "DINOv2", "cancer_type": "melanoma", "n_pos": 120,
-         "derm_mr": 0.04, "derm_low": 0.02, "derm_high": 0.07, "derm_referral": 0.45,
-         "clin_mr": 0.09, "clin_low": 0.06, "clin_high": 0.13, "clin_referral": 0.52},
+         "derm_mr": 0.04, "derm_low": 0.02, "derm_high": 0.07,
+         "derm_referral": 0.45, "derm_referral_low": 0.41, "derm_referral_high": 0.49,
+         "clin_mr": 0.09, "clin_low": 0.06, "clin_high": 0.13,
+         "clin_referral": 0.52, "clin_referral_low": 0.48, "clin_referral_high": 0.56},
         {"model": "DINOv2", "cancer_type": "BCC", "n_pos": 60,
-         "derm_mr": 0.03, "derm_low": 0.01, "derm_high": 0.06, "derm_referral": 0.44,
-         "clin_mr": 0.06, "clin_low": 0.03, "clin_high": 0.10, "clin_referral": 0.50},
+         "derm_mr": 0.03, "derm_low": 0.01, "derm_high": 0.06,
+         "derm_referral": 0.44, "derm_referral_low": 0.40, "derm_referral_high": 0.48,
+         "clin_mr": 0.06, "clin_low": 0.03, "clin_high": 0.10,
+         "clin_referral": 0.50, "clin_referral_low": 0.46, "clin_referral_high": 0.54},
         {"model": "DINOv2", "cancer_type": "SCC", "n_pos": 44,
-         "derm_mr": nan, "derm_low": nan, "derm_high": nan, "derm_referral": nan,
-         "clin_mr": nan, "clin_low": nan, "clin_high": nan, "clin_referral": nan},
+         "derm_mr": nan, "derm_low": nan, "derm_high": nan,
+         "derm_referral": nan, "derm_referral_low": nan, "derm_referral_high": nan,
+         "clin_mr": nan, "clin_low": nan, "clin_high": nan,
+         "clin_referral": nan, "clin_referral_low": nan, "clin_referral_high": nan},
     ],
-    True,
+    "F5",
 )
 
 EXAMPLE_F6 = {
     "example": True,
+    "title": EXAMPLE_TITLES["F6"],
+    "population": EXAMPLE_POPULATION,
     "mix": 0.012,
     "appearance": 0.021,
     "source_slack": -0.004,
@@ -96,46 +113,60 @@ EXAMPLE_F6 = {
     "observed_low": 0.065,
     "observed_high": 0.095,
     "referral_rate": 0.55,
+    "referral_low": 0.50,
+    "referral_high": 0.60,
 }
 
 EXAMPLE_F7 = {
     "example": True,
+    "title": EXAMPLE_TITLES["F7"],
+    "population": EXAMPLE_POPULATION,
     "mix": "estimated",
     "rows": [
-        {"stage": "before", "miss_rate": 0.080, "miss_low": 0.060, "miss_high": 0.100, "referral_rate": 0.40},
-        {"stage": "after", "miss_rate": 0.045, "miss_low": 0.030, "miss_high": 0.060, "referral_rate": 0.62},
+        {"stage": "before", "miss_rate": 0.080, "miss_low": 0.060, "miss_high": 0.100,
+         "referral_rate": 0.40, "referral_low": 0.36, "referral_high": 0.44},
+        {"stage": "after", "miss_rate": 0.045, "miss_low": 0.030, "miss_high": 0.060,
+         "referral_rate": 0.62, "referral_low": 0.58, "referral_high": 0.66},
     ],
 }
 
 EXAMPLE_F8 = _df(
     [
-        {"model": "DINOv2", "n_pos": 300, "diff": 0.010, "low": -0.010, "high": 0.030, "referral_rate": 0.50},
-        {"model": "PanDerm", "n_pos": 300, "diff": -0.005, "low": -0.025, "high": 0.015, "referral_rate": 0.48},
-        {"model": "EfficientNet-B3", "n_pos": 300, "diff": 0.020, "low": 0.000, "high": 0.040, "referral_rate": 0.55},
+        {"model": "DINOv2", "n_pos": 300, "diff": 0.010, "low": -0.010, "high": 0.030,
+         "referral_rate": 0.50, "referral_low": 0.46, "referral_high": 0.54},
+        {"model": "PanDerm", "n_pos": 300, "diff": -0.005, "low": -0.025, "high": 0.015,
+         "referral_rate": 0.48, "referral_low": 0.44, "referral_high": 0.52},
+        {"model": "EfficientNet-B3", "n_pos": 300, "diff": 0.020, "low": 0.000, "high": 0.040,
+         "referral_rate": 0.55, "referral_low": 0.51, "referral_high": 0.59},
     ],
-    True,
+    "F8",
 )
 
 EXAMPLE_F9 = _df(
     [
-        {"k": k, "referral_rate": r, "miss_rate": m, "low": max(0.0, m - 0.03), "high": m + 0.03}
+        {"k": k, "referral_rate": r, "referral_low": max(0.0, r - 0.04), "referral_high": min(1.0, r + 0.04),
+         "miss_rate": m, "low": max(0.0, m - 0.03), "high": m + 0.03}
         for k, r, m in zip(
             [45, 60, 77, 100, 150, 200, 300, 400],
             [0.95, 0.85, 0.75, 0.65, 0.50, 0.42, 0.33, 0.28],
             [0.12, 0.09, 0.07, 0.06, 0.05, 0.045, 0.04, 0.035],
         )
     ],
-    True,
+    "F9",
 )
 
 EXAMPLE_F10 = _df(
     [
-        {"group": "group A", "n_pos": 120, "threshold": 0.50, "miss_rate": 0.05, "low": 0.03, "high": 0.08, "referral_rate": 0.40},
-        {"group": "group B", "n_pos": 45, "threshold": 0.50, "miss_rate": 0.07, "low": 0.03, "high": 0.12, "referral_rate": 0.45},
-        {"group": "group C", "n_pos": 44, "threshold": nan, "miss_rate": nan, "low": nan, "high": nan, "referral_rate": 1.0},
-        {"group": "group D", "n_pos": 0, "threshold": nan, "miss_rate": nan, "low": nan, "high": nan, "referral_rate": 1.0},
+        {"group": "group A", "n_pos": 120, "threshold": 0.50, "miss_rate": 0.05, "low": 0.03, "high": 0.08,
+         "referral_rate": 0.40, "referral_low": 0.36, "referral_high": 0.44},
+        {"group": "group B", "n_pos": 45, "threshold": 0.50, "miss_rate": 0.07, "low": 0.03, "high": 0.12,
+         "referral_rate": 0.45, "referral_low": 0.41, "referral_high": 0.49},
+        {"group": "group C", "n_pos": 44, "threshold": nan, "miss_rate": nan, "low": nan, "high": nan,
+         "referral_rate": 1.0, "referral_low": nan, "referral_high": nan},
+        {"group": "group D", "n_pos": 0, "threshold": nan, "miss_rate": nan, "low": nan, "high": nan,
+         "referral_rate": 1.0, "referral_low": nan, "referral_high": nan},
     ],
-    True,
+    "F10",
 )
 
 EXAMPLE_F11 = _df(
@@ -144,12 +175,13 @@ EXAMPLE_F11 = _df(
         for ds in ("dataset A", "dataset B")
         for p, o in zip([0.1, 0.3, 0.5, 0.7, 0.9], [0.12, 0.28, 0.55, 0.66, 0.88])
     ],
-    True,
+    "F11",
 )
 
 _F12_ALLOWED = {"isic", "milk10k"}
 _F12_REFUSED = {"ddi", "midas"}
 _PARTS = ("source_slack", "mix", "appearance", "excess")
+_REF = ("referral_rate", "referral_low", "referral_high")
 
 
 # Input checks ------------------------------------------------------------------------------------
@@ -167,8 +199,24 @@ def example_flag(result) -> bool:
     return bool(flag)
 
 
+def _text_field(result, key: str) -> str:
+    value = result.attrs.get(key) if isinstance(result, pd.DataFrame) else result.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"figure input needs a non-empty '{key}'; the figure never invents one")
+    return value.strip()
+
+
+def _common(result) -> dict:
+    """The fields every Plan needs. Checked before anything is drawn."""
+    return {
+        "title": _text_field(result, "title"),
+        "population": _text_field(result, "population"),
+        "example": example_flag(result),
+    }
+
+
 def _table(result, columns: list[str]) -> pd.DataFrame:
-    example_flag(result)
+    _common(result)
     frame = result if isinstance(result, pd.DataFrame) else pd.DataFrame(result.get("rows", []))
     missing = [c for c in columns if c not in frame.columns]
     if missing:
@@ -187,27 +235,42 @@ def _is_number(x) -> bool:
         return False
 
 
-def _check_point(record: dict, est: str, low: str, high: str, label: str, ref: str | None = "referral_rate") -> None:
-    """A drawn point needs its interval and, beside a miss rate, a referral rate. Otherwise it raises."""
+def _check_point(record: dict, est: str, low: str, high: str, label: str,
+                 ref: tuple[str, str, str] | None = _REF) -> None:
+    """A drawn point needs its interval. A referral rate drawn beside it needs its own interval."""
     for col in (est, low, high):
         if not _is_number(record.get(col)):
             raise ValueError(
                 f"{label}: {col} is missing or NaN. Every point needs its interval, and a bare point is never drawn."
             )
-    if ref is not None and not _is_number(record.get(ref)):
-        raise ValueError(f"{label}: {ref} is missing or NaN. The referral rate is always shown beside the miss rate.")
+    if ref is None:
+        return
+    rate, rate_low, rate_high = ref
+    for col in ref:
+        if not _is_number(record.get(col)):
+            raise ValueError(f"{label}: {col} is missing or NaN. Every referral rate needs its interval.")
+    if not record[rate_low] <= record[rate] <= record[rate_high]:
+        raise ValueError(f"{label}: the referral interval must satisfy low <= referral rate <= high")
 
 
 def _height(n_rows: int) -> float:
     return max(2.4, 1.2 + 0.32 * n_rows)
 
 
+def _point(record: dict, name: str, colour: str, est: str, low: str, high: str) -> dict:
+    """One drawn point with its referral rate and referral interval (single-camera layout)."""
+    return {"name": name, "colour": colour, "estimate": record[est], "low": record[low], "high": record[high],
+            "referral": record["referral_rate"], "referral_low": record["referral_low"],
+            "referral_high": record["referral_high"]}
+
+
 # Waterfall (F6) ------------------------------------------------------------------------------------
 
 def waterfall_bars(result: dict) -> list[tuple[str, float, str]]:
     """Bars for F6: the promise, then source slack, mix, appearance, observed. Raises if parts do not add up."""
-    example_flag(result)
-    missing = [k for k in _PARTS + ("observed_low", "observed_high", "referral_rate") if k not in result]
+    _common(result)
+    required = _PARTS + ("observed_low", "observed_high") + _REF
+    missing = [k for k in required if k not in result]
     if missing:
         raise ValueError(f"F6 input is missing keys: {missing}")
     beta = load_study().beta
@@ -215,11 +278,11 @@ def waterfall_bars(result: dict) -> list[tuple[str, float, str]]:
     gap = slack + mix + appearance - excess
     if abs(gap) > 1e-9:
         raise ValueError(f"F6 parts do not add up to the excess: off by {gap}")
-    for k in ("observed_low", "observed_high"):
+    for k in ("observed_low", "observed_high") + _REF:
         if not _is_number(result[k]):
-            raise ValueError(f"F6: {k} is missing or NaN. The observed miss rate needs its interval.")
-    if not _is_number(result["referral_rate"]):
-        raise ValueError("F6: referral_rate is missing or NaN. The referral rate is always shown beside the miss rate.")
+            raise ValueError(f"F6: {k} is missing or NaN. Points need their intervals.")
+    if not result["referral_low"] <= result["referral_rate"] <= result["referral_high"]:
+        raise ValueError("F6: the referral interval must satisfy low <= referral rate <= high")
     observed = beta + excess
     return [
         (promised_label(), beta, "total"),
@@ -233,56 +296,57 @@ def waterfall_bars(result: dict) -> list[tuple[str, float, str]]:
 # Plans (checked inputs, no drawing) -------------------------------------------------------------
 
 def plan_f3(result) -> Plan:
-    df = _table(result, ["threshold", "miss_rate", "miss_low", "miss_high", "referral_rate"])
+    df = _table(result, ["threshold", "miss_rate", "miss_low", "miss_high", *_REF])
     rows = df.to_dict("records")
     for r in rows:
         _check_point(r, "miss_rate", "miss_low", "miss_high", f"threshold {r['threshold']}")
-    return Plan(TITLES["F3"], example_flag(result), SINGLE_IN, 3.6, ("miss rate", "referral rate"), rows=rows)
+    return Plan(**_common(result), width=SINGLE_IN, height=3.6, panels=("miss rate", "referral rate"), rows=rows)
 
 
 def plan_f4(result) -> Plan:
     df = _table(result, ["miss_rate", "referral_rate"])
     rows = df.to_dict("records")
-    return Plan(
-        TITLES["F4"], example_flag(result), SINGLE_IN, 3.6, ("miss rate", "referral rate"), rows=rows,
-        notes=(f"{len(rows)} repeated calibrations",),
-    )
+    return Plan(**_common(result), width=SINGLE_IN, height=3.6, panels=("miss rate", "referral rate"), rows=rows,
+                notes=(f"{len(rows)} repeated calibrations",))
 
 
 def plan_f5(result) -> Plan:
-    cols = ["model", "cancer_type", "n_pos", "derm_mr", "derm_low", "derm_high", "derm_referral",
-            "clin_mr", "clin_low", "clin_high", "clin_referral"]
+    cols = ["model", "cancer_type", "n_pos",
+            "derm_mr", "derm_low", "derm_high", "derm_referral", "derm_referral_low", "derm_referral_high",
+            "clin_mr", "clin_low", "clin_high", "clin_referral", "clin_referral_low", "clin_referral_high"]
     df = _table(result, cols)
     n_min = load_study().n_min
-
-    def points(r: dict, label: str) -> list[dict]:
-        _check_point(r, "derm_mr", "derm_low", "derm_high", label, ref="derm_referral")
-        _check_point(r, "clin_mr", "clin_low", "clin_high", label, ref="clin_referral")
-        return [
-            {"name": "dermoscopy", "colour": COLOURS["derm"], "estimate": r["derm_mr"], "low": r["derm_low"],
-             "high": r["derm_high"], "referral": r["derm_referral"]},
-            {"name": "clinical", "colour": COLOURS["clinical"], "estimate": r["clin_mr"], "low": r["clin_low"],
-             "high": r["clin_high"], "referral": r["clin_referral"]},
-        ]
-
     rows = []
     for r in df.to_dict("records"):
         n = int(r["n_pos"])
         label = f"{r['model']} · {r['cancer_type']} (n={n})"
         if n < n_min:
             rows.append({"label": label, "kind": "refer_all", "n": n, "points": []})
-        else:
-            rows.append({"label": label, "kind": "point", "n": n, "points": points(r, label)})
-    return Plan(TITLES["F5"], example_flag(result), DOUBLE_IN, _height(len(rows)),
-                ("miss rate", "referral rate"), rows=rows)
+            continue
+        _check_point(r, "derm_mr", "derm_low", "derm_high", label,
+                     ref=("derm_referral", "derm_referral_low", "derm_referral_high"))
+        _check_point(r, "clin_mr", "clin_low", "clin_high", label,
+                     ref=("clin_referral", "clin_referral_low", "clin_referral_high"))
+        points = [
+            {"name": "dermoscopy", "colour": COLOURS["derm"], "estimate": r["derm_mr"], "low": r["derm_low"],
+             "high": r["derm_high"], "referral": r["derm_referral"], "referral_low": r["derm_referral_low"],
+             "referral_high": r["derm_referral_high"]},
+            {"name": "clinical", "colour": COLOURS["clinical"], "estimate": r["clin_mr"], "low": r["clin_low"],
+             "high": r["clin_high"], "referral": r["clin_referral"], "referral_low": r["clin_referral_low"],
+             "referral_high": r["clin_referral_high"]},
+        ]
+        rows.append({"label": label, "kind": "point", "n": n, "points": points})
+    return Plan(**_common(result), width=DOUBLE_IN, height=_height(len(rows)),
+                panels=("miss rate", "referral rate"), rows=rows)
 
 
 def plan_f6(result) -> Plan:
     bars = waterfall_bars(result)
-    ref = float(result["referral_rate"])
     rows = [{"observed_low": float(result["observed_low"]), "observed_high": float(result["observed_high"])}]
-    notes = (f"referral rate: {ref:.0%} of people referred",)
-    return Plan(TITLES["F6"], example_flag(result), DOUBLE_IN, 3.2, ("miss rate",), rows=rows,
+    ref = float(result["referral_rate"])
+    lo, hi = float(result["referral_low"]), float(result["referral_high"])
+    notes = (f"referral rate: {ref:.0%} (interval {lo:.0%} to {hi:.0%})",)
+    return Plan(**_common(result), width=DOUBLE_IN, height=3.2, panels=("miss rate",), rows=rows,
                 bars=bars, notes=notes)
 
 
@@ -292,56 +356,51 @@ def plan_f7(result) -> Plan:
     mix = result["mix"]
     if mix not in ("true", "estimated"):
         raise ValueError(f"F7 mix must be 'true' or 'estimated', got {mix!r}")
-    df = _table(result, ["stage", "miss_rate", "miss_low", "miss_high", "referral_rate"])
+    df = _table(result, ["stage", "miss_rate", "miss_low", "miss_high", *_REF])
     rows = df.to_dict("records")
     for r in rows:
         _check_point(r, "miss_rate", "miss_low", "miss_high", f"stage {r['stage']}")
     note = "guarantee: true mix" if mix == "true" else "plug-in, no guarantee"
-    return Plan(TITLES["F7"], example_flag(result), SINGLE_IN, 3.6, ("miss rate", "referral rate"),
+    return Plan(**_common(result), width=SINGLE_IN, height=3.6, panels=("miss rate", "referral rate"),
                 rows=rows, notes=(note,))
 
 
 def plan_f8(result) -> Plan:
-    df = _table(result, ["model", "n_pos", "diff", "low", "high", "referral_rate"])
+    df = _table(result, ["model", "n_pos", "diff", "low", "high", *_REF])
     rows = []
     for r in df.to_dict("records"):
         label = f"{r['model']} (n={int(r['n_pos'])})"
         _check_point(r, "diff", "low", "high", label)
-        rows.append({"label": label, "kind": "point", "n": int(r["n_pos"]), "points": [
-            {"name": r["model"], "colour": model_colour(r["model"]), "estimate": r["diff"],
-             "low": r["low"], "high": r["high"], "referral": r["referral_rate"]}]})
-    return Plan(TITLES["F8"], example_flag(result), DOUBLE_IN, _height(len(rows)),
-                ("difference in miss rate", "referral rate"), rows=rows)
+        point = _point(r, r["model"], model_colour(r["model"]), "diff", "low", "high")
+        rows.append({"label": label, "kind": "point", "n": int(r["n_pos"]), "points": [point]})
+    return Plan(**_common(result), width=DOUBLE_IN, height=_height(len(rows)),
+                panels=("difference in miss rate", "referral rate"), rows=rows)
 
 
 def plan_f9(result) -> Plan:
-    df = _table(result, ["k", "referral_rate", "miss_rate", "low", "high"])
+    df = _table(result, ["k", "miss_rate", "low", "high", *_REF])
     rows = df.to_dict("records")
     for r in rows:
         _check_point(r, "miss_rate", "low", "high", f"k={r['k']}")
-    return Plan(TITLES["F9"], example_flag(result), DOUBLE_IN, 3.6, ("miss rate", "referral rate"), rows=rows,
+    return Plan(**_common(result), width=DOUBLE_IN, height=3.6, panels=("miss rate", "referral rate"), rows=rows,
                 notes=(f"n_min = {load_study().n_min} cancers",))
 
 
 def plan_f10(result) -> Plan:
-    df = _table(result, ["group", "n_pos", "threshold", "miss_rate", "low", "high", "referral_rate"])
+    df = _table(result, ["group", "n_pos", "threshold", "miss_rate", "low", "high", *_REF])
     n_min = load_study().n_min
-
-    def points(r: dict, label: str) -> list[dict]:
-        _check_point(r, "miss_rate", "low", "high", label)
-        return [{"name": r["group"], "colour": COLOURS["clinical"], "estimate": r["miss_rate"],
-                 "low": r["low"], "high": r["high"], "referral": r["referral_rate"]}]
-
     rows = []
     for r in df.to_dict("records"):
         n = int(r["n_pos"])
         label = f"{r['group']} (n={n})"
         if n < n_min:
             rows.append({"label": label, "kind": "refer_all", "n": n, "points": []})
-        else:
-            rows.append({"label": label, "kind": "point", "n": n, "points": points(r, label)})
-    return Plan(TITLES["F10"], example_flag(result), DOUBLE_IN, _height(len(rows)),
-                ("miss rate", "referral rate"), rows=rows)
+            continue
+        _check_point(r, "miss_rate", "low", "high", label)
+        point = _point(r, r["group"], COLOURS["clinical"], "miss_rate", "low", "high")
+        rows.append({"label": label, "kind": "point", "n": n, "points": [point]})
+    return Plan(**_common(result), width=DOUBLE_IN, height=_height(len(rows)),
+                panels=("miss rate", "referral rate"), rows=rows)
 
 
 def plan_f11(result) -> Plan:
@@ -350,7 +409,7 @@ def plan_f11(result) -> Plan:
     for r in rows:
         _check_point(r, "observed", "low", "high", f"{r['dataset']} at {r['predicted']}", ref=None)
     datasets = tuple(dict.fromkeys(df["dataset"]))
-    return Plan(TITLES["F11"], example_flag(result), DOUBLE_IN, 3.0, datasets, rows=rows)
+    return Plan(**_common(result), width=DOUBLE_IN, height=3.0, panels=datasets, rows=rows)
 
 
 # Drawing -------------------------------------------------------------------------------------------
@@ -364,6 +423,8 @@ def _draw_f3(plan: Plan, fig) -> None:
     promised_line(ax_m)
     percent_axis(ax_m)
     ax_m.set_ylabel(plan.panels[0])
+    ax_r.fill_between(x, [r["referral_low"] for r in plan.rows], [r["referral_high"] for r in plan.rows],
+                      color=COLOURS["derm"], alpha=0.5, lw=0)
     ax_r.plot(x, [r["referral_rate"] for r in plan.rows], "-o", color=COLOURS["clinical"], ms=3, lw=1)
     percent_axis(ax_r)
     ax_r.set_ylabel(plan.panels[1])
@@ -384,7 +445,7 @@ def _draw_f4(plan: Plan, fig) -> None:
 
 
 def _draw_dots(plan: Plan, fig, *, promise: bool = False, zero_line: bool = False) -> None:
-    """Horizontal dots with intervals (left panel) and the referral rate beside them (right panel)."""
+    """Horizontal dots with intervals (left panel) and the referral rate with its interval beside them (right)."""
     ax_m, ax_r = fig.subplots(1, 2, sharey=True, gridspec_kw={"width_ratios": [2, 1]})
     n = len(plan.rows)
     ys = list(range(n))[::-1]
@@ -398,7 +459,9 @@ def _draw_dots(plan: Plan, fig, *, promise: bool = False, zero_line: bool = Fals
         for p, off in zip(row["points"], offsets):
             ax_m.errorbar(p["estimate"], y + off, xerr=[[p["estimate"] - p["low"]], [p["high"] - p["estimate"]]],
                           fmt="o", color=p["colour"], ms=4, capsize=2, lw=1)
-            ax_r.plot(p["referral"], y + off, "o", color=p["colour"], ms=4)
+            ax_r.errorbar(p["referral"], y + off,
+                          xerr=[[p["referral"] - p["referral_low"]], [p["referral_high"] - p["referral"]]],
+                          fmt="o", color=p["colour"], ms=4, capsize=2, lw=1)
         if k == 2:
             ax_m.plot([row["points"][0]["estimate"], row["points"][1]["estimate"]],
                       [y + offsets[0], y + offsets[1]], color=COLOURS["grey"], lw=0.8, zorder=0)
@@ -469,19 +532,20 @@ def _draw_f6(plan: Plan, fig) -> None:
 
 def _draw_f7(plan: Plan, fig) -> None:
     ax_m, ax_r = fig.subplots(2, 1, sharex=True)
-    xs = range(len(plan.rows))
     colours = [COLOURS["grey"], COLOURS["clinical"]]
     for i, r in enumerate(plan.rows):
         colour = colours[min(i, 1)]
         ax_m.errorbar(i, r["miss_rate"], yerr=[[r["miss_rate"] - r["miss_low"]], [r["miss_high"] - r["miss_rate"]]],
                       fmt="o", color=colour, capsize=3)
-        ax_r.plot(i, r["referral_rate"], "o", color=colour)
+        ax_r.errorbar(i, r["referral_rate"],
+                      yerr=[[r["referral_rate"] - r["referral_low"]], [r["referral_high"] - r["referral_rate"]]],
+                      fmt="o", color=colour, capsize=3)
     promised_line(ax_m)
     ax_m.set_ylabel(plan.panels[0])
     ax_r.set_ylabel(plan.panels[1])
     percent_axis(ax_m)
     percent_axis(ax_r)
-    ax_r.set_xticks(list(xs))
+    ax_r.set_xticks(range(len(plan.rows)))
     ax_r.set_xticklabels([r["stage"] for r in plan.rows])
     ax_m.set_title(plan.notes[0], loc="left", fontsize=7)
 
@@ -494,6 +558,8 @@ def _draw_f9(plan: Plan, fig) -> None:
                       color=COLOURS["derm"], alpha=0.5, lw=0)
     ax_m.plot(k, [r["miss_rate"] for r in plan.rows], "-o", color=COLOURS["clinical"], ms=3, lw=1)
     promised_line(ax_m)
+    ax_r.fill_between(k, [r["referral_low"] for r in plan.rows], [r["referral_high"] for r in plan.rows],
+                      color=COLOURS["derm"], alpha=0.5, lw=0)
     ax_r.plot(k, [r["referral_rate"] for r in plan.rows], "-o", color=COLOURS["clinical"], ms=3, lw=1)
     for ax in (ax_m, ax_r):
         ax.axvline(n_min, color=COLOURS["grey"], ls=":", lw=0.8)
