@@ -2,17 +2,19 @@
 # Raw-data staging for the skin-cancer triage project (public datasets).
 #
 # NETWORK FETCH ONLY. Per registry/decisions/2026-12-20-03, this runs on the Plaksha LOGIN node,
-# because compute nodes cannot resolve external hosts (job 23051). It does: fetch -> sha256 (and MD5 where
-# S3 gives a single-part ETag) in the same fetch step -> atomic mv. It does not unzip, zip-test or re-hash
-# files that are already complete. Those checks run in slurm/verify_raw.sh (a CPU Slurm job).
+# because compute nodes cannot resolve external hosts (job 23051). On the login node it does only:
+# fetch -> size check -> sha256 of a newly fetched file -> atomic mv. Nothing else runs here.
+# The md5 checks (S3 single-part ETags), the ISIC API JSON validation and counts, the zip tests and
+# all re-hashing run in the Slurm CPU jobs: slurm/verify_raw.sh and the dataset build
+# (python -m triage.data.download build, which checks every raw file against configs/datasets.yaml).
 #
 # Writes to /scratch/$USER/triage/raw/<dataset>/. Archives stay zipped; nothing is extracted.
 # Partial files are "<name>.part" and resume with curl -C -. A final name appears only after
-# size (and MD5 where available) is verified, via an atomic mv. Existing final files are never
-# deleted or overwritten; a size mismatch on a final file is reported, not fixed.
+# the size is verified, via an atomic mv. Existing final files are never deleted or overwritten;
+# a size mismatch on a final file is reported, not fixed.
 #
 # Run from the login node in the background, at low priority:
-#   cd "$HOME/skin-triage-run/data"
+#   cd "$HOME/skin-triage-run/<branch>"
 #   setsid nohup bash slurm/download_raw.sh > logs/download_raw.nohup.log 2>&1 < /dev/null &
 # Re-running is safe: complete files are skipped by size only.
 #
@@ -33,28 +35,25 @@ touch "${LOG}"
 
 log() { echo "$(date -Is) $*" | tee -a "${LOG}"; }
 
-# rel_path | url | expected_bytes | expected_md5 ("-" if the server gives none)
-# Sizes from HEAD on 20 Dec 2026. MD5 comes from the S3 ETag only for single-part objects
-# (32 hex characters); multipart ETags (containing "-") are not used.
+# rel_path | url | expected_bytes
+# Sizes from HEAD on 20 Dec 2026. md5 values are kept in configs/datasets.yaml (checked in Slurm).
 MANIFEST=$(cat <<'EOF'
-isic2019/ISIC_2019_Training_Input.zip|https://isic-archive.s3.amazonaws.com/challenges/2019/ISIC_2019_Training_Input.zip|9771618190|-
-isic2019/ISIC_2019_Training_GroundTruth.csv|https://isic-archive.s3.amazonaws.com/challenges/2019/ISIC_2019_Training_GroundTruth.csv|1291479|2c02bdcc6e7f36d355f4f86b210595ae
-isic2019/ISIC_2019_Training_Metadata.csv|https://isic-archive.s3.amazonaws.com/challenges/2019/ISIC_2019_Training_Metadata.csv|1214351|8ca5fdef200ffd8579f48c823b504f7e
-milk10k/MILK10k_Training_Input.zip|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Training_Input.zip|329178994|-
-milk10k/MILK10k_Training_Metadata.csv|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Training_Metadata.csv|2419289|b8f5107b310fe72d713e7317c7fac885
-milk10k/MILK10k_Training_Supplement.csv|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Training_Supplement.csv|561469|435efa0f0bc2486ed6aede3901969c8e
-milk10k/MILK10k_Training_GroundTruth.csv|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Training_GroundTruth.csv|293506|95faf4083a504708bcab03eb61abbeb9
-milk10k/MILK10k_Test_Input.zip|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Test_Input.zip|30593019|54f54602e88a31e543096291fcaa741a
-milk10k/MILK10k_Test_Metadata.csv|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Test_Metadata.csv|221979|740de3a09ecad65c7d9284b251c2069f
-fitzpatrick17k/fitzpatrick17k.csv|https://raw.githubusercontent.com/mattgroh/fitzpatrick17k/master/fitzpatrick17k.csv|4104341|-
-fitzpatrick17k/Fitzpatrick17k-C.csv|https://zenodo.org/api/records/12739457/files/Fitzpatrick17k-C.csv/content|4304252|028e4fc67f64526b264a92d5b0e57909
+isic2019/ISIC_2019_Training_Input.zip|https://isic-archive.s3.amazonaws.com/challenges/2019/ISIC_2019_Training_Input.zip|9771618190
+isic2019/ISIC_2019_Training_GroundTruth.csv|https://isic-archive.s3.amazonaws.com/challenges/2019/ISIC_2019_Training_GroundTruth.csv|1291479
+isic2019/ISIC_2019_Training_Metadata.csv|https://isic-archive.s3.amazonaws.com/challenges/2019/ISIC_2019_Training_Metadata.csv|1214351
+milk10k/MILK10k_Training_Input.zip|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Training_Input.zip|329178994
+milk10k/MILK10k_Training_Metadata.csv|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Training_Metadata.csv|2419289
+milk10k/MILK10k_Training_Supplement.csv|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Training_Supplement.csv|561469
+milk10k/MILK10k_Training_GroundTruth.csv|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Training_GroundTruth.csv|293506
+milk10k/MILK10k_Test_Input.zip|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Test_Input.zip|30593019
+milk10k/MILK10k_Test_Metadata.csv|https://isic-archive.s3.amazonaws.com/challenges/milk10k/MILK10k_Test_Metadata.csv|221979
+fitzpatrick17k/fitzpatrick17k.csv|https://raw.githubusercontent.com/mattgroh/fitzpatrick17k/master/fitzpatrick17k.csv|4104341
+fitzpatrick17k/Fitzpatrick17k-C.csv|https://zenodo.org/api/records/12739457/files/Fitzpatrick17k-C.csv/content|4304252
 EOF
 )
 
-md5_of() { md5sum "$1" | cut -d' ' -f1; }
-
-fetch_one() {  # rel url size md5
-  local rel="$1" url="$2" size="$3" md5="$4"
+fetch_one() {  # rel url size
+  local rel="$1" url="$2" size="$3"
   local dest="${RAW_ROOT}/${rel}" part="${RAW_ROOT}/${rel}.part"
   mkdir -p "$(dirname "${dest}")"
 
@@ -87,11 +86,6 @@ fetch_one() {  # rel url size md5
     FAILED=1
     return 1
   fi
-  if [[ "${md5}" != "-" ]] && [[ "$(md5_of "${part}")" != "${md5}" ]]; then
-    log "ERROR md5 mismatch for ${rel}; partial kept, not promoted"
-    FAILED=1
-    return 1
-  fi
 
   local sha
   sha=$(sha256sum "${part}" | cut -d' ' -f1)
@@ -100,11 +94,13 @@ fetch_one() {  # rel url size md5
   log "OK ${rel} sha256 ${sha}"
 }
 
-# ISIC Archive API v2: page through one collection into JSON pages. The API caps pages at 100
-# items whatever limit is asked for. Each page is written as .part and renamed only after it
-# parses as JSON. Existing pages are not re-read, except to follow their "next" link.
-fetch_isic_api() {  # collection_id expected_count
-  local cid="$1" expected="$2"
+# ISIC Archive API v2: page through one collection into JSON pages, following the "next" link.
+# The login node does not parse JSON. Reading the next-page URL with grep is part of the network
+# fetch (decision 2026-12-20-03, review-07 F11): it computes nothing and parses no data. The URL has
+# no quotes inside it, so one plain text match finds it. Pages are written as .part and renamed
+# when curl succeeds. The page count, JSON validity and image count are checked in Slurm.
+fetch_isic_api() {  # collection_id
+  local cid="$1"
   local outdir="${RAW_ROOT}/isic_api/collection_${cid}"
   mkdir -p "${outdir}"
   local url="https://api.isic-archive.com/api/v2/images/search/?collections=${cid}&limit=100"
@@ -119,44 +115,24 @@ fetch_isic_api() {  # collection_id expected_count
         FAILED=1
         return 1
       fi
-      if ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "${part}" 2>/dev/null; then
-        log "ERROR ISIC API page ${page} for collection ${cid} is not valid JSON; partial kept"
-        FAILED=1
-        return 1
-      fi
       mv -n "${part}" "${file}"
     fi
-    next=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("next") or "")' "${file}")
+    next=$(grep -o '"next": *"[^"]*"' "${file}" | head -n 1 | sed 's/^"next": *"//; s/"$//')
     url="${next}"
     page=$((page + 1))
   done
-
-  local total
-  total=$(python3 - "${outdir}" <<'EOF'
-import glob, json, sys
-n = 0
-for f in sorted(glob.glob(sys.argv[1] + "/page_*.json")):
-    n += len(json.load(open(f))["results"])
-print(n)
-EOF
-)
-  if [[ "${total}" != "${expected}" ]]; then
-    log "ERROR ISIC API collection ${cid}: ${total} images, expected ${expected}"
-    FAILED=1
-    return 1
-  fi
-  log "OK isic_api/collection_${cid}: ${total} images in ${page} pages (checksum: slurm/verify_raw.sh)"
+  log "OK isic_api/collection_${cid}: ${page} pages fetched (count and JSON checks: Slurm build)"
 }
 
 log "START host=$(hostname) user=${USER} raw_root=${RAW_ROOT} prefix=${PREFIX[*]}"
 
-while IFS='|' read -r rel url size md5; do
+while IFS='|' read -r rel url size; do
   [[ -z "${rel}" ]] && continue
-  fetch_one "${rel}" "${url}" "${size}" "${md5}"
+  fetch_one "${rel}" "${url}" "${size}"
 done <<< "${MANIFEST}"
 
-fetch_isic_api 65 25331
-fetch_isic_api 425 10480
+fetch_isic_api 65
+fetch_isic_api 425
 
 log "END failed=${FAILED}"
 exit ${FAILED}
