@@ -237,28 +237,37 @@ def _same_content(a, b) -> bool:
     return type(a) is type(b) and bool(a == b)
 
 
-def _without_flag(mapping) -> dict:
-    return {k: v for k, v in mapping.items() if k != "example"}
+_LABEL_ONLY = ("example", "title", "population", "contrast")  # text labels; they never change the plotted numbers
+
+
+def _data_fields(mapping) -> dict:
+    """The fields that carry plotted data: everything except text-only labels."""
+    return {k: v for k, v in mapping.items() if k not in _LABEL_ONLY}
 
 
 def _is_copy_of_example(result, example) -> bool:
-    """True when `result` equals a module EXAMPLE object in every field except the example flag."""
+    """True when `result` has the same plotted data as a module EXAMPLE object (labels ignored).
+
+    Any real input whose plotted numbers, rows, groups or counts differ from the EXAMPLE data is allowed.
+    """
     if isinstance(result, pd.DataFrame) != isinstance(example, pd.DataFrame):
         return False
     if isinstance(result, pd.DataFrame):
-        return result.equals(example) and _same_content(_without_flag(result.attrs), _without_flag(example.attrs))
-    return _same_content(_without_flag(result), _without_flag(example))
+        return result.equals(example) and _same_content(_data_fields(result.attrs), _data_fields(example.attrs))
+    return _same_content(_data_fields(result), _data_fields(example))
 
 
 def _common(result) -> dict:
     """The fields every Plan needs. Checked before anything is drawn.
 
-    A copy of a module EXAMPLE_* object that differs only in example=False is refused (F2): it would draw unstamped.
-    A real input with any different value is allowed.
+    An input with example=False whose plotted data equal a module EXAMPLE_* object would draw unstamped, so it is
+    refused (F2). Changing only a label (population, title, contrast) does not make a real result.
     """
     example = example_flag(result)
     if not example and any(_is_copy_of_example(result, ex) for ex in _EXAMPLE_OBJECTS):
-        raise ValueError("an EXAMPLE_* input must keep example=True; build a real result with its own values")
+        raise ValueError(
+            "an EXAMPLE_* input must keep example=True; a real result needs changed plotted data, not only labels"
+        )
     return {
         "title": _text_field(result, "title"),
         "population": _text_field(result, "population"),
@@ -358,6 +367,12 @@ def waterfall_bars(result: dict) -> list[tuple[str, float, str]]:
     if not result["referral_low"] <= result["referral_rate"] <= result["referral_high"]:
         raise ValueError("F6: the referral interval must satisfy low <= referral rate <= high")
     observed = beta + excess
+    low, high = float(result["observed_low"]), float(result["observed_high"])
+    if not low - 1e-9 <= observed <= high + 1e-9:
+        raise ValueError(
+            f"F6: the observed interval ({low:.4f} to {high:.4f}) must bracket the observed miss rate "
+            f"beta + excess = {observed:.4f}"
+        )
     return [
         (promised_label(), beta, "total"),
         ("source slack", slack, "delta"),
