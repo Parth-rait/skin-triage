@@ -16,9 +16,9 @@ Read `plan.md` before doing anything. Order of authority: law, licences and data
   - CPU: `--account=general --partition=rtx`, no `--gres`
   - Always set `--cpus-per-task`, `--mem` and `--time`. At most one GPU job at a time; the walltime cap is 12 h.
 - Login node (`hpc_run`): only `ls`, `cat`, `git`, `mkdir`, checks lasting a few seconds, and NETWORK FETCHES (pip download to a wheelhouse, dataset and model-weight downloads), because compute nodes have no internet (decision 2026-12-20-03). Installs, tests and all compute run in Slurm.
-- Cluster paths: code runs in `~/skin-triage-run/<branch>/`; the environment is `~/envs/triage`; caches (pip, Hugging Face, Torch) go in `/scratch/$USER/triage/cache`; raw data goes in `/scratch/$USER/triage/raw/<dataset>/`.
+- Cluster paths: clones and scratch copies go in `/scratch/$USER/triage/run/<branch>/`, job scripts and logs in `~/skin-triage-run/<branch>/` (decision 2026-12-20-12: `/home` is close to its 200,000-file limit); the environment is `~/envs/triage`; caches (pip, Hugging Face, Torch) go in `/scratch/$USER/triage/cache`; raw data goes in `/scratch/$USER/triage/raw/<dataset>/`.
 - Never touch anything else on the cluster: `~/envs/{aftershock,dl,parc-full}`, `~/f1*`, `~/p5*`, or existing `/scratch` data. Cancel only jobs this project started.
-- Run tests like this: upload your worktree, then `source ~/envs/triage/bin/activate && cd ~/skin-triage-run/<branch> && python -m pytest -q`, inside a CPU job.
+- Run tests like this: upload your worktree, then `source ~/envs/triage/bin/activate && cd /scratch/$USER/triage/run/<branch> && python -m pytest -q`, inside a CPU job.
 
 ## Work cycle (plan.md 6.2)
 Write the task's tests → run them on Plaksha and watch them fail → implement → run them again and watch them pass → run `make test` on Plaksha → commit `task N: …` in your own worktree → the reviewer checks it.

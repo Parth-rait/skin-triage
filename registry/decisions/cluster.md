@@ -124,3 +124,6 @@ Re-run after the GPU job starts: `sbatch slurm/smoke.sh` from `~/skin-triage-run
 - **Task 9, jobs 23238 and 23241:** writing about 1.2 GB nested PAD zips to /scratch from Python raised EFAULT **at the same point both times**, so this is reproducible, not transient. That supersedes review-07's "transient" reading.
 - **Workaround:** stage large temporary files on node-local `/tmp` with plain chunked writes (Task 9 commit 13c49c4). Final outputs still go to /scratch, but with smaller writes.
 - **Action for the user:** report it to the Plaksha admins, giving the job IDs, the Lustre mount (`192.168.12.1@o2ib`) and the traceback.
+
+## GPU smoke result (job 23054)
+Ran 20 December 2026 at 19:35 on cn02 (RTX PRO 6000 Blackwell, MIG 2g.48gb, driver 610.43.02), COMPLETED 0:0. T3.1–T3.4 and GPU `nms` all passed. Details are in `review-03.md`. This replaces the "not run" entries above. The scheduler's start estimates (22:27, then 08:30) were far from the real start, so treat them as rough.

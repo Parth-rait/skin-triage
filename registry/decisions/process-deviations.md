@@ -27,3 +27,20 @@ Each entry is a breach of the project's operating rules that an agent disclosed 
 - **What happened:** the agent self-reported one no-op `python3 -c 1` on the Mac, and `unzip -l` and `tar tf` listings on the login node. Listing a multi-GB tar is not a check of a few seconds.
 - **Impact:** none on any result. Every hash, count and test came from Slurm jobs 23233–23253.
 - **Count:** this is the sixth agent slip. Briefs now name `python3 -c` and archive listings explicitly.
+
+## 2026-12-20: Task 10 implementer ran Python on the login node and the Mac
+- **What happened:** the agent self-reported one `python3 -I -c` on the login node, to read a small JSON file, and one `python3 --version` on the Mac. It also first put model weights in `triage/weights` and `triage/checkouts`, then moved them into `triage/cache/` and checked the sha256 values again.
+- **Impact:** none on any result. All tests came from Slurm jobs.
+- **Count:** this is the seventh agent slip of this kind, despite explicit wording in every brief.
+
+## 2026-12-20: Task 9 implementer ran `python3 -c 1` on the login node (twice)
+- **What happened:** self-reported, no computation. Its job scripts also went to `~/jobs/` instead of its own run folder.
+- **Impact:** none on any result.
+
+## 2026-12-20: the orchestrator marked Task 7 DONE without its human review
+- **What happened:** plan Task 7 names "data reviewer" for R7. Plan Task 1 defines that person as one of the two named reviewers (D8). The orchestrator treated an agent review as enough and set Task 7 to DONE.
+- **Correction:** Task 7 is now AGENT_APPROVED until the human data reviewer signs R7. The code and data cards do not change.
+- The same human sign-off applies to R9 (Task 9) and R10 (Task 10).
+
+## 2026-12-20/21: R9 auditor ran `python3 -c 1` twice on the login node; the R10 reviewer used `df` and a `sed | grep` pipe there
+- **Impact:** none on any result. The orchestrator's own arbitration script (job 23350 and the failed 23351) had two bugs. Both were fixed and are disclosed in review-09.

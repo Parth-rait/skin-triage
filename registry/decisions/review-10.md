@@ -1,0 +1,56 @@
+# Review 10: Task 10, features (code preparation, decision 10)
+
+- **Branch:** `task-10-features`, first commit 926d56e. **Implementer:** task-implementer (Haiku).
+- **Status:** rulings sent back before the independent review. Not reviewed, not merged.
+- **Implementer jobs:** red 23270 and 23273 (34 failed each) and the red stage of 23289 (43 failed); final fresh clone 23298 (make test 351 passed, 119 files clean; real-weights tests 3 passed; COMPLETED 0:0). CPU only. No project image was processed.
+
+## Orchestrator rulings before review
+1. **Image IDs.** The `stem` rule already uses `download.image_id_from_member`, so the 2,074 ISIC `_downsampled` files get the right ID. (The first version of this record, d910379, wrongly called this a defect; the orchestrator had not read the function.) The remaining risk is the default: PAD-UFES-20 needs `basename`, and a forgotten setting would silently break its join. **Fix:** derive the ID rule from a required dataset name (ISIC 2019 and MILK10k: stem; PAD-UFES-20: basename). Unknown datasets raise, and no default exists. This matches Task 9's `dedupe.py`.
+2. **EfficientNet-B3 input size: 288, not 320.** Plan Task 10 says "each model's own published input size". The weights' `config.json` gives `input_size` 288 and a separate `test_input_size` 320. timm's default data config and the model card's own example use 288, and plan Task 13 fine-tunes at "the size in the weights' own timm config". Using 288 in both keeps frozen and fine-tuned comparable. This is an orchestrator call, made before any score exists, and goes on the supervisor list. The implementer used 320 because the orchestrator's brief had said so.
+3. **Tar identity.** For a registered dataset, the tar's sha256 must equal `registry/checksums/<dataset>.tar.sha256`, or the run stops.
+4. **PanDerm facts accepted as published:** 768 numbers (class token after the final LayerNorm), bilinear, standard deviation 0.228 for the first channel. The strict loader stays.
+5. **Output location:** features go to `/home` (plan 5.2) and the manifest records it. `OUT` stays a required argument.
+6. **Sidecar files** (`.csv`, `.json`, `.txt`) inside archives may be skipped if listed in the manifest. Any other unknown member raises.
+
+## Limits that stay open
+- T10.1 and T10.2 are shown on CPU only. They must be repeated on the GPU after the smoke test.
+- The PanDerm checkpoint is missing, so R10's question about zero missing weights cannot be answered yet.
+- Two numerics tests and the guard tests were added after the red run, so nobody saw them fail first. The reviewer should run mutants on them.
+
+## Rulings applied (1f15f62), still before review
+- **Jobs** (logs under `~/skin-triage-run/task10/logs/`):
+  - Red 23302: 20 failed, 32 passed.
+  - 23304 failed on a test error about `crop_pct`; fixed.
+  - Final fresh clone 23306: make test 363 passed; real-weights tests 3 passed; 121 tracked files clean; COMPLETED 0:0.
+- A tar whose sha256 does not match the registered one is refused before any image is read (shown in 23306).
+- **crop_pct ruling:** 1.0, from the pinned weights' `config.json`. timm's registry default of 0.875 is not used.
+- **Mutants:** 11 of 12 killed. M5 survived: no test shows that the DINOv2 pin check is wired into loading. Returned to the implementer, together with the same check for PanDerm and for the checkpoint sha256.
+- Next: an independent code review, once a reviewer slot is free. The human data and code reviewer (D8) must also sign R10.
+
+## Wiring gap closed (2e70aaa), ready for review
+- Job 23316 (fresh clone): make test 369 passed; real-weights tests 3 passed; 121 tracked files clean; COMPLETED 0:0.
+- Mutants M5, M13, M14 and M15 (code pin and checkpoint checks for DINOv2 and PanDerm) are all killed by the tests aimed at them.
+- Job 23315 failed because `/home` had reached its file limit (decision 12), not because of the code.
+
+## Cycle 0 review (2e70aaa): CHANGES_REQUIRED
+- **Reviewer:** code-reviewer (Haiku, independent). Logs under `~/skin-triage-run/review10/logs/`.
+- **Jobs:**
+  - 23336: fresh clone, make test 369 passed, 121 files clean; `-m real` 8 passed. (The implementer's "3 passed" covers `tests/scoring` only; the other 5 are the existing data tests, so the two agree.)
+  - 23338: numeric comparison, COMPLETED 0:0.
+  - 23348: 14 mutants, baseline 60 passed.
+  - 23337 and 23339 were void because of the reviewer's own script errors.
+- **Independent numbers:** features recomputed without importing our scoring code differ by exactly 0.0 for DINOv2 and EfficientNet-B3 on 5 synthetic images. The definitions match the pinned official code.
+
+**Findings and orchestrator rulings**
+- **H1 (high), accepted with a change.** MILK10k's tar also holds 958 unlabelled test images, and they would enter the feature file unmarked. **Fix:** every row records its source `archive` (train or test), the manifest counts rows per archive, and MILK10k test images are skipped by default and counted as `unlabelled_archive`. The extractor must not read labels: features stay independent of them. Joining to labels one-to-one is checked downstream, in Task 12.
+- **M1, accepted.** Part files go to `/scratch`; only the final Parquet, the failures file and the manifest go to `/home` (decision 12).
+- **M2, accepted.** Add tests that kill mutants A (feature order), C (crop rounding on odd sizes), G (decode rule in the hash), J (row accounting), L (RGB conversion) and M (finished parts are skipped). Mutant I is masked by a second guard and needs nothing.
+- **M2b, accepted.** Decode tests on CMYK, RGBA, transparent palette, 16-bit greyscale, truncated JPEG and broken PNG. Each must give a correct RGB image or a logged failure. A 16-bit image must never be silently clipped.
+- **M3, accepted.**
+  - The manifest records the full runtime: Python, torch, torchvision, timm, Pillow, NumPy, pyarrow, CUDA, cuDNN, device and GPU.
+  - Library versions stay out of `pipeline_hash`.
+  - Checking the runtime when a threshold is used belongs to Task 12 and Task 21 and is noted there. It needs no change to `decide()`.
+- **M4, accepted.** A lock file stops two jobs writing the same output. On resume, each finished part is read and checked, and redone if damaged.
+- **M5, accepted.** Declare the packages as an optional `features` extra in pyproject.toml. Torch is listed as provided by the cluster and is never installed by pip.
+- **L1:** keep the benchmark mode, which the plan's GPU discipline needs. Merge the numerics field into the runtime block.
+- **L3, accepted.** Correct the wording: timm's registry gives `crop_pct` 0.875; we use 1.0 from the weights' `config.json`.

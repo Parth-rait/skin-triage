@@ -1,0 +1,58 @@
+# Review 09: Task 9, duplicates, splits and leak checks
+
+- **Branch:** `worktree-agent-a7ca84a2da5b1d6d8`, HEAD 4aee794. **Implementer:** data-engineer (Haiku).
+- **Agent reviewer:** leakage-auditor (Haiku), in progress. **Human data reviewer (D8):** NOT DONE, not named yet.
+- **Rules applied:** provisional decisions 07, 08 and 09. Not merged.
+
+## Implementer evidence
+- Red: 23269 (31 failed, 17 passed) and 23295 (1 failed, 49 passed).
+- Failed on the way: 23274 (pandas mask bug and a message wording, fixed) and 23279 (split files not committed yet).
+- Pixel evidence: 23275 and 23278, same sha256 `bb229ae4ee8d…f725e5`. (The agent's written report has one wrong character in this hash; the file and `build_report.json` agree.)
+- Builds A and B: 23296 and 23297, byte-identical (T9.6, decision 01).
+- Final fresh clone: 23301, make test 358 passed, real T9.2 passed, COMPLETED 0:0.
+
+## Numbers (`registry/splits/build_report.json`)
+- Calibration cancers: 251 MEL, 152 BCC, 37 SCC. SCC is at least 30, so D6 is not triggered.
+- H1 cancers on MILK10k: 3,292 by lesion ID. Verified matches with ISIC remove none beyond the 859 shared lesions. **3,287 by duplicate cluster**: 5 pairs of BCC lesions inside MILK10k share a photograph.
+- Contradictory duplicates: 15 pairs (2 ISIC, 13 PAD-UFES-20); 30 images excluded.
+- 11 ISIC patients span splits, out of 30 with more than one lesion.
+
+## Orchestrator findings before the audit
+- **O1 (must fix).** The split files carry `group` but not `cluster_id`. Decision 09 ruling 4 counts one image per duplicate cluster, and for PAD-UFES-20 `group` is the patient, so later tasks could not apply the rule. **Fix:** add `cluster_id` to the split files, rebuild twice, and add a test that PAD rows of one patient can have different clusters.
+- **O2.** `image_hashes.csv` and `verified_pairs.csv` existed only on `/scratch`, which can be wiped. The orchestrator copied both to `~/skin-triage-run/persist/task9/` with matching sha256.
+
+Both go back to the implementer together with the audit findings, as one repair cycle.
+
+## R9 agent audit (4aee794): CHANGES_REQUIRED; orchestrator arbitration
+- **Auditor:** leakage-auditor (Haiku). Logs under `~/skin-triage-run/review9/`.
+- **Auditor jobs, all COMPLETED 0:0:**
+  - 23307: independent duplicate search over all 39,067 images, 8 orientations, 3,165,371 candidate pairs.
+  - 23308: rebuild.
+  - 23309: make test 358 passed; test-real 6 passed; all 7 sha256 sums OK.
+  - 23310: 10 planted faults, 8 caught.
+  - 23329: independent counts.
+- The rebuild and all 200 draw hashes are byte-identical to the committed files.
+
+**Orchestrator arbitration.** Jobs 23350 (failed on the orchestrator's own `_downsampled` slip), 23351 (failed on the orchestrator's own pandas errors) and **23352 (COMPLETED 0:0)**. Script `~/skin-triage-run/review9/scripts/r9_arbiter.py`; logs `arb-counts-23352.log` and `arb-texture-23352.log`.
+- **F1, the ISIC_0062849 / ISIC_0063077 pair crossing calib and train: not a duplicate.** This holds for three independent reasons:
+  1. **Fine texture.** A high-pass correlation, at the best of 8 orientations and with shifts allowed, gives 0.846. For the 300 cross-lesion look-alikes it is 0.03–0.86 (99th percentile 0.79); for 23 known cross-lesion copies it is 0.79–1.00 (median 1.00).
+  2. **Metadata.** The ISIC metadata gives different people and sites: 70, male, anterior torso, against 45, female, lower extremity.
+  3. **Look-alike cluster.** Both images also loosely match a cluster of other ISIC_005xxxx–007xxxx images (ISIC_0065845, ISIC_0058423 and others) at SSIM 0.93–0.95, the mark of a family of near-featureless crops rather than one copied photograph.
+  - **Ruling:** the build's rule stands. The pair is listed in counts.md as a known look-alike, not linked.
+  - The other 7 pairs the auditor found and we did not link are each within a single lesion already, so no leak.
+- **F2, lesion keys: resolved.** The metadata and API lesion IDs define the same lesions: 11,847 each, every one matching exactly one of the other. 417 rows have only the API ID; none has only the metadata ID. Neither key crosses a split. The auditor's "22,431 disagree" compared two naming schemes, not two groupings.
+- **Calibration melanoma 199 against 251: auditor script error.** With the auditor's own rule (ground-truth MEL, histopathology), the count is 735 rows, 251 lesions, 251 metadata lesions and 251 groups.
+- **F4, labels: resolved, and the project's counts stand.** MILK10k's challenge file folds 176 confirmed squamous cell carcinomas *in situ* into its AKIEC class. Task 8 maps them to SCC, the plan's "SCC 649" includes them, and that mapping is already on the R8 list for the human label reader. The 14 melanoma-class lesions the project lacks are metastases, excluded by plan 3.3. Every ISIC 2019 ground-truth class matches the harmonised subtype on every image.
+- **Target draws 0–5:** an independent check finds no lesion, group or PAD-patient crossing, and no MILK10k lesion shared with ISIC.
+
+**Returned to the implementer:**
+- O1: `cluster_id` column.
+- F3: a real-data test that rebuilds the ISIC source split and draw 0 from raw and compares the committed sha256.
+- F5: dataset names must be known exactly; unknown, mis-cased or padded names raise.
+- F6: list the 5 MILK10k shared-photograph BCC pairs in counts.md.
+- F7: document that the cross-dataset branch is a second line behind the group check.
+- F8: no personal path in `slurm/task9_span_check.sh`.
+- F1: counts.md records the look-alike pair with this evidence.
+- F2: a real-data test that the two ISIC lesion keys define the same lesions.
+- F9 is the orchestrator's: decision 09 now notes that 11 patients span splits in the final build.
+- The auditor again ran `python3 -c 1` twice on the login node. It is logged.

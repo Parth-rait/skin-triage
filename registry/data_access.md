@@ -98,9 +98,9 @@ Notes:
   1. Open the portal dataset page above and sign in or register.
   2. Read the Research Use Agreement and accept it yourself, only if you agree to its terms.
   3. When it asks for the purpose, state: "non-commercial academic research, Plaksha University, skin-cancer triage calibration study".
-  4. Download the archive to your Mac.
+  4. Check the archive size first. Do step 5, then: at 5 GB or more, run the download yourself on the cluster login node into that folder (decision 2026-12-20-11); below that, downloading to the Mac is fine. Never share the link.
   5. Create the cluster folder as mode 700: `mkdir -p /scratch/$USER/triage/raw/ddi && chmod 700 /scratch/$USER/triage/raw/ddi`.
-  6. Upload the archive into that folder with the MCP upload tool.
+  6. If it went to the Mac, upload the archive into that folder with the MCP upload tool, then delete the Mac copy.
   7. Never place DDI files or DDI-derived rows in git. DDI is test-only.
 
 ### MIDAS (Multimodal Image Dataset for AI-based Skin Cancer) — `needs_human`
@@ -112,8 +112,8 @@ Notes:
   1. Open the record above and select "Download here".
   2. Sign in or register on Redivis and read the access requirements yourself. Accept the terms only if you agree.
   3. Use the same research purpose wording as for DDI.
-  4. Download the data, then do the same as DDI: mode 700 folder `/scratch/$USER/triage/raw/midas/`,
-     upload, and never put MIDAS-derived rows in git.
+  4. Check the size, then download as for DDI (at 5 GB or more, straight to the cluster): mode 700 folder `/scratch/$USER/triage/raw/midas/`,
+     and never put MIDAS-derived rows in git.
 
 ### Fitzpatrick17k-C images — `needs_human`
 - The labels are downloaded (see above). The **images** come from the original atlas sites (DermaAmin, Atlas

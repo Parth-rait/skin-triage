@@ -74,3 +74,54 @@
   - V4: the empty band is reduced.
   - All four are resolved.
 - **Next:** an agent R14 re-review of 29ecbf8, which should also judge the overlap-test refinement, then merge. **The human printed-size look is still NOT DONE.**
+
+## Cycle 2 re-review (29ecbf8): CHANGES_REQUIRED; orchestrator rulings
+**Reviewer jobs** (logs under `~/skin-triage-run/review14b/`), all COMPLETED 0:0:
+- 23264: figures 312 passed.
+- 23265: make test 621 passed, 115 tracked files clean.
+- 23266: 16 mutants, 15 killed, 1 survived (mutant h, swapped F6 interval).
+- 23267: probes.
+
+The implementer's numbers reproduce. The overlap test's tick-label exclusion hides no label that matplotlib draws, so that refinement is accepted.
+
+Two normal repair cycles are used, so the orchestrator rules and authorises **one final narrow cycle**:
+- **F1 (high), accepted.** `_fit_inside` returns silently when text is still outside the figure. Re-measure after the loop and raise `ValueError`. Wrap or cap row labels, group names and the F8 contrast. Test with the reviewer's three long inputs.
+- **F2 (medium), accepted.** A copy of an EXAMPLE object with `example=False` draws unstamped. Compare content, not identity, and raise. Test with `deepcopy`.
+- **F3 (medium), accepted.** Pin the exact F6 referral text, so a swapped interval fails.
+- **F4, F5, F6, F7, F9 (low), accepted:** name the PDF test for what it checks; measure the rendered title gap; pin `match="finite"` for NaN and infinity; check explicitly that the F6 interval brackets the observed value; assert 300 dpi in the PNG.
+- **F8 (low), documentation only.** State in the F6 docstring that "observed" is derived from β plus the parts. Task 17 must pass its own observed rate and compare them.
+- **F10, F11:** no change.
+- `explain.py`, F12 and F13 are Task 14 part B, as planned.
+
+After the fix, the same reviewer checks these items only, then merge. **The human printed-size look is still NOT DONE.**
+
+## Final narrow cycle (8a4d4ec): fixes green, two items returned by the orchestrator
+- **Implementer jobs** (logs under `~/skin-triage-run/task14/repair14A/logs/`):
+  - Red 23281: 21 failed, 329 passed.
+  - 23285, 23291 and 23294: failures fixed along the way.
+  - Final fresh clone 23299: figures 350 passed; make test 659 passed; 118 tracked files clean.
+  - Mutant h is now killed (2 failed).
+- The nine EXAMPLE PNGs are pixel-identical to the previous version, so the earlier visual check still holds.
+- **Accepted:** F1, F3, F4, F5 (gap bound 0.45 in), F6, F8, F9.
+- **Returned:**
+  - **F2:** the guard compares labels too, so example data with only a new `population` still draws unstamped. It must compare the plotted data and ignore labels.
+  - **F7:** the code has no explicit check that the F6 interval contains the observed value; only a test on the example was added.
+- Next: these two items, then the independent reviewer, then merge.
+
+## Final check (471a461): reviewer verdict CHANGES_REQUIRED on one medium item; orchestrator ruling
+- **Implementer:** red 23303 (13 failed, 361 passed); final 23305 (figures 374 passed; make test 683 passed; 119 files clean). PNGs pixel-identical.
+- **Reviewer jobs** (logs under `~/skin-triage-run/review14b/logs/`):
+  - 23311: figures 374 passed.
+  - 23312: make test 683 passed.
+  - 23313 and 23319: mutants h, r2, r3, r4 and r5 all killed. 23313 stopped early on the `/home` file limit (decision 12); 23319 reran the rest.
+  - 23314: probes.
+- **Confirmed fixed:** F1–F7 and F9; F8 is documented. The helper changes weaken no earlier test. The merge is conflict-free and touches 9 files, all figures code, their tests or pyproject.
+
+**The reviewer's remaining findings, and the ruling (made openly against the verdict):**
+1. **Medium:** example data whose rows are reversed, columns reordered, types cast or extra fields added still draws unstamped with `example=False`. **Ruling: accepted as a known limit, not fixed here.** The guard exists to catch an honest mistake, and it now refuses plain copies and relabelled copies. Beating it takes rearranging invented data and then marking it real. This is the same threat model as decision 02, where chasing bypasses one by one was also stopped. The stronger protection belongs at the source and is **required in part B**: `make figures` may draw a real figure only from a file in `registry/results/`, and must check its recorded hash.
+2. **Low:** add tests for the F7 stage-name and F11 dataset-name overflow routes. The code already raises. Goes to part B.
+3. **Low:** two expected warnings in one test. Goes to part B.
+
+**Part A is merged.** Task 14 stays open for part B (`explain.py`, F12, F13, F1, F2, the ISIC versions and `make figures`) and for the **human printed-size look, NOT DONE**.
+
+**Post-merge regression** on main at fe0a558: job 23331, COMPLETED 0:0, cn02. make test 683 passed, 123 tracked files clean; make test-slow 5 passed; make test-real 5 passed. Logs: `~/skin-triage-run/main/logs/regress-fe0a558-23331*`.
