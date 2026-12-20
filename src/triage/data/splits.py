@@ -36,6 +36,7 @@ import numpy as np
 import pandas as pd
 
 from triage.data.dedupe import (
+    SSIM_THRESHOLD,
     components,
     find_duplicates,
     read_evidence,
@@ -106,8 +107,26 @@ def assign_groups(df: pd.DataFrame, evidence: pd.DataFrame) -> pd.DataFrame:
     return work
 
 
+SWEEP_CUTS = (0.90, 0.93, 0.95, SSIM_THRESHOLD)
+
+
 def evidence_sweep(df: pd.DataFrame, evidence: pd.DataFrame) -> dict:
-    raise NotImplementedError("Task 9 red: evidence_sweep")
+    """Cross-lesion pHash matches (every pair in the evidence) passing SSIM at each cut, with the
+    median and 95th percentile of their SSIM. A missing lesion ID is never the same lesion."""
+    lesion = {(d, i): les for d, i, les in zip(df["dataset"], df["image_id"], df["lesion_id"], strict=True)}
+    values = []
+    for rec in evidence.to_dict("records"):
+        a = lesion.get((rec["dataset_a"], rec["image_id_a"]))
+        b = lesion.get((rec["dataset_b"], rec["image_id_b"]))
+        if not (isinstance(a, str) and isinstance(b, str) and a == b):
+            values.append(float(rec["ssim"]))
+    arr = np.asarray(values, dtype=float)
+    return {
+        "cross_lesion_pairs": int(len(arr)),
+        "pass": {str(t): int((arr >= t).sum()) for t in SWEEP_CUTS},
+        "median": float(np.median(arr)) if len(arr) else None,
+        "p95": float(np.quantile(arr, 0.95)) if len(arr) else None,
+    }
 
 
 def mark_contradictions(df: pd.DataFrame, evidence: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -494,6 +513,7 @@ def build(raw_root: Path, hashes_csv: Path, evidence_csv: Path, out_dir: Path, s
         "file_sha256": sha256_bytes(Path(evidence_csv).read_bytes()),
         "rows": int(len(evidence)),
         "verified": verified_summary(df0, evidence),
+        "cross_lesion_sweep": evidence_sweep(df0, evidence),
     }
     report["contradictory_duplicates"] = {
         "pairs": int(len(contradictions)),
