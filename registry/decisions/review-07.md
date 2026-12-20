@@ -82,3 +82,23 @@
 1. **PAD card (F8) is wrong.** The static Mendeley HTML does contain the licence ("Licence / CC BY 4.0", the JSON-LD `license` with url `http://creativecommons.org/licenses/by/4.0`, and the full name "Creative Commons Attribution 4.0 International"), datePublished 2020-07-07 and DOI 10.17632/zr7vgbcyr2.1. Quote these and remove the "not quotable" and "not in static copy" claims. "Data in Brief 2020" stays unverified.
 2. ISIC card line 5: say "raised OSError at open(out, 'wb')", not "on write".
 3. Add an explicit `.png` member case to the zip-member tests, plus one docstring line noting that sidecar names are accepted at any depth.
+
+## Cycle 2 (6939971): fixes accepted, merged
+- **Implementer job 23222** (fresh clone, COMPLETED 0:0; log `~/skin-triage-run/task7/logs/task7-c1-23222.out`):
+  - make test: 309 passed, 10 deselected; check_tracked 108 files clean;
+  - verify(): 0 of 4 tars fail;
+  - the allowlist-disabled mutant fails the new `.png` test and the unknown-member test.
+- **Orchestrator check:**
+  - The diff contains only the three required items: the PAD card, ISIC card line 5, and the `.png` test plus a docstring line.
+  - On the login node, `grep -F` on the implementer's raw copy `~/skin-triage-run/task7/licence/mendeley_raw.html` (sha256 prefix 6ef1e0f8e0b95e3b, matching the card) finds every quoted string: the JSON-LD licence 1×, `full_name` 1×, `datePublished` 1×, DOI 10.17632/zr7vgbcyr2.1 4×, article DOI 1×, `Licence</h2>` 1×.
+  - These match the reviewer's own cycle-0 raw copy.
+- **Merged into main as 7c24960.** Post-merge regression job **23228** (log `~/skin-triage-run/main/logs/regress-7c24960-23228.out`):
+  - make test: 309 passed, 10 deselected; check_tracked 108 files, no violations;
+  - make test-slow: 5 passed;
+  - make test-real: 5 passed;
+  - COMPLETED 0:0.
+
+## Status
+- **R7 APPROVED at agent level; Task 7 DONE** for the four public datasets. R7 is the data reviewer, and plan R7 asks for no human reader.
+- **Licence questions** stay open for the supervisor; they do not block Task 9.
+- DDI, MIDAS and the Fitzpatrick17k-C images are added when access arrives.
