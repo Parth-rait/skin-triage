@@ -218,6 +218,10 @@ SOURCE_COLUMNS: dict[str, str] = {name: ",".join(cols) for name, cols in REQUIRE
 TONE_GROUPS_FITZ: dict[int, str] = {
     1: "F:I-II", 2: "F:I-II", 3: "F:III-IV", 4: "F:III-IV", 5: "F:V-VI", 6: "F:V-VI",
 }
+# MILK10k tone (0 = darkest, 5 = lightest). Provisional, decision 2026-12-20-06.
+TONE_GROUPS_MILK: dict[int, str] = {
+    0: "M:0-1", 1: "M:0-1", 2: "M:2-3", 3: "M:2-3", 4: "M:4-5", 5: "M:4-5",
+}
 
 
 class UnknownLabel(ValueError):
@@ -354,9 +358,8 @@ def _archive_rows(name: str, raw: pd.DataFrame) -> list[dict[str, Any]]:
             if tone_value is not None and not 0 <= tone_value <= 5:
                 raise UnknownLabel(name, f"skin_tone_class={tone_value}")
             tone_scale = "milk" if tone_value is not None else None
-            # Per-level groups, no pooling. The plan gives only the example "M:0-1";
-            # the real bins are a pending decision (see the Task 8 report).
-            tone_group = f"M:{tone_value}" if tone_value is not None else None
+            # Provisional bins, decision 2026-12-20-06 (not yet approved by a human).
+            tone_group = TONE_GROUPS_MILK[tone_value] if tone_value is not None else None
         else:
             device = "dermoscopy"
             tone_scale = tone_value = tone_group = None

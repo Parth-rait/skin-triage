@@ -149,6 +149,24 @@ def test_t8_5_milk_and_fitzpatrick_never_share_a_group() -> None:
     assert f["tone_group"] == "F:I-II"
 
 
+@pytest.mark.parametrize(
+    "tone, group",
+    [(0, "M:0-1"), (1, "M:0-1"), (2, "M:2-3"), (3, "M:2-3"), (4, "M:4-5"), (5, "M:4-5")],
+)
+def test_milk_tone_pairs_per_decision_06(tone: int, group: str) -> None:
+    out = harmonise("milk10k", milk_frame({"skin_tone_class": tone}))
+    row = _row(out)
+    assert row["tone_group"] == group
+    assert row["tone_value"] == tone
+    assert row["tone_scale"] == "milk"
+
+
+@pytest.mark.parametrize("tone", [6, -1])
+def test_milk_out_of_range_tone_raises_not_dropped(tone: int) -> None:
+    with pytest.raises(UnknownLabel, match="skin_tone_class"):
+        harmonise("milk10k", milk_frame({"skin_tone_class": tone}))
+
+
 def test_fitzpatrick_groups_and_unknown_tone() -> None:
     out = harmonise(
         "fitzpatrick17k",
