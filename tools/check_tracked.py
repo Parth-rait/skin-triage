@@ -1,32 +1,33 @@
 #!/usr/bin/env python3
-"""Fail if git tracks anything that must never be in the repository (plan 6.1, 5.2).
+"""Allowlist check for tracked files (plan 6.1, 5.2). Fails on anything not explicitly allowed.
 
-Rules, applied to each path from `git ls-files` (paths are stripped and compared in lower case):
-- image and medical-image extensions fail, except files under reports/figures/ whose path
-  contains neither "ddi" nor "midas"
-- banned data and archive extensions fail everywhere
-- existing files are sniffed by magic bytes: JPEG, PNG, GIF, TIFF, WEBP, DICOM fail
-  (same figure exemption); ZIP and GZIP content fails everywhere; PDFs are allowed
-- existing files larger than 5 MB fail, except the two named brief PDFs in docs/spec/
-- under registry/, a path containing "ddi" or "midas" fails, except files under
-  registry/data_cards/ or registry/checksums/ with extension .md, .sha256, .txt or .yaml
+Each path is the raw name from `git ls-files -z` (no stripping, no case folding for file access).
+
+1. Reject any path with whitespace, a backslash or a control character. Not normalised away.
+2. Allowed types (final suffix, case-insensitive): TEXT_SUFFIXES and .pdf; the basenames in
+   ALLOWED_BASENAMES; and .png only under reports/figures/ with no "ddi" or "midas" in the path.
+   Anything else fails with "file type not allowed".
+3. Content: text types must have no NUL byte and must decode as UTF-8. PDFs must start with
+   "%PDF-". PNGs must start with the PNG signature. Known image, archive and DICOM magic bytes
+   are a second layer and fail unless the file is an exempt figure.
+4. Existing regular files larger than 5 MB fail, except the two named brief PDFs.
+5. Under registry/, a path containing "ddi" or "midas" fails unless it is under
+   registry/data_cards/ or registry/checksums/ and ends in .md or .sha256.
+6. Any tracked symlink fails.
 """
 
 from __future__ import annotations
 
 import subprocess
 import sys
-from pathlib import Path
+import unicodedata
+from pathlib import Path, PurePosixPath
 
-IMAGE_EXTENSIONS = (
-    ".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp",
-    ".heic", ".heif", ".jp2", ".j2k", ".dcm", ".dicom", ".svs", ".ndpi", ".nii", ".nii.gz",
-    ".mha", ".nrrd",
+TEXT_SUFFIXES = (
+    ".py", ".md", ".yaml", ".yml", ".toml", ".txt", ".csv", ".json", ".cfg", ".ini",
+    ".sh", ".tex", ".bib", ".sha256",
 )
-BANNED_EXTENSIONS = (
-    ".zip", ".tar", ".tar.gz", ".tgz", ".gz", ".7z", ".rar", ".parquet", ".feather", ".h5",
-    ".hdf5", ".npy", ".npz", ".pt", ".pth", ".ckpt", ".safetensors", ".pkl", ".pickle", ".joblib",
-)
+ALLOWED_BASENAMES = frozenset({"makefile", "license", ".gitignore", ".gitkeep"})
 FIGURE_PREFIX = "reports/figures/"
 BANNED_WORDS = ("ddi", "midas")
 SIZE_LIMIT_BYTES = 5 * 1024 * 1024
@@ -36,21 +37,25 @@ SIZE_EXEMPT_PATHS = frozenset({
 })
 REGISTRY_PREFIX = "registry/"
 REGISTRY_EXEMPT_PREFIXES = ("registry/data_cards/", "registry/checksums/")
-REGISTRY_EXEMPT_EXTENSIONS = (".md", ".sha256", ".txt", ".yaml")
+REGISTRY_EXEMPT_SUFFIXES = (".md", ".sha256")
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 HEAD_BYTES = 132  # DICOM marker sits at offset 128
 
 
-def _figure_exempt(norm: str) -> bool:
-    return norm.startswith(FIGURE_PREFIX) and not any(word in norm for word in BANNED_WORDS)
+def _has_forbidden_char(raw: str) -> bool:
+    return any(ch.isspace() or ch == "\\" or unicodedata.category(ch) == "Cc" for ch in raw)
 
 
-def _sniff(path: Path) -> str | None:
-    """Return the name of a known image, archive or DICOM format, judged by its first bytes."""
-    with path.open("rb") as handle:
-        head = handle.read(HEAD_BYTES)
+def _figure_exempt(lower: str) -> bool:
+    return lower.startswith(FIGURE_PREFIX) and not any(word in lower for word in BANNED_WORDS)
+
+
+def _sniff(data: bytes) -> str | None:
+    """Name a known image, archive or DICOM format from its leading bytes."""
+    head = data[:HEAD_BYTES]
     if head.startswith(b"\xff\xd8\xff"):
         return "JPEG"
-    if head.startswith(b"\x89PNG"):
+    if head.startswith(PNG_SIGNATURE):
         return "PNG"
     if head.startswith(b"GIF8"):
         return "GIF"
@@ -67,37 +72,75 @@ def _sniff(path: Path) -> str | None:
     return None
 
 
+def _allowed_type(raw: str, lower: str) -> bool:
+    basename = PurePosixPath(lower).name
+    if basename in ALLOWED_BASENAMES:
+        return True
+    if basename.endswith(".png"):
+        return _figure_exempt(lower)
+    return basename.endswith(TEXT_SUFFIXES) or basename.endswith(".pdf")
+
+
+def _content_problems(raw: str, lower: str, data: bytes) -> list[str]:
+    basename = PurePosixPath(lower).name
+    if basename.endswith(".pdf"):
+        return [] if data.startswith(b"%PDF-") else ["PDF without %PDF- header"]
+    if basename.endswith(".png"):
+        return [] if data.startswith(PNG_SIGNATURE) else ["PNG without PNG signature"]
+    problems = []
+    if b"\x00" in data:
+        problems.append("binary content (NUL byte) in text type")
+    else:
+        try:
+            data.decode("utf-8")
+        except UnicodeDecodeError:
+            problems.append("text type is not valid UTF-8")
+    return problems
+
+
 def check(paths: list[str], root: Path) -> list[str]:
-    """Return one message per violation. Paths are relative to root; missing files skip disk checks."""
+    """Return one message per violation. Paths are raw names relative to root."""
     violations: list[str] = []
     for raw in paths:
-        original = raw.strip().replace("\\", "/")
-        if not original:
+        if raw == "":
             continue
-        norm = original.lower()
-        figure_ok = _figure_exempt(norm)
+        if _has_forbidden_char(raw):
+            violations.append(f"{raw!r}: whitespace, backslash or control character in path")
+            continue
 
-        if norm.endswith(IMAGE_EXTENSIONS) and not figure_ok:
-            violations.append(f"{original}: image file")
-        if norm.endswith(BANNED_EXTENSIONS):
-            violations.append(f"{original}: banned data or archive format")
+        lower = raw.lower()
+        full = root / raw
 
-        full = root / original
-        if full.is_file():
-            if original not in SIZE_EXEMPT_PATHS and full.stat().st_size > SIZE_LIMIT_BYTES:
-                violations.append(f"{original}: larger than 5 MB")
-            kind = _sniff(full)
-            if kind in ("ZIP", "GZIP"):
-                violations.append(f"{original}: {kind} content")
-            elif kind is not None and not figure_ok:
-                violations.append(f"{original}: {kind} image content")
+        if full.is_symlink():
+            violations.append(f"{raw}: symlink")
+            continue
 
-        if norm.startswith(REGISTRY_PREFIX) and any(word in norm for word in BANNED_WORDS):
-            exempt = norm.startswith(REGISTRY_EXEMPT_PREFIXES) and norm.endswith(
-                REGISTRY_EXEMPT_EXTENSIONS
+        if not _allowed_type(raw, lower):
+            violations.append(f"{raw}: file type not allowed")
+
+        if lower.startswith(REGISTRY_PREFIX) and any(word in lower for word in BANNED_WORDS):
+            exempt = lower.startswith(REGISTRY_EXEMPT_PREFIXES) and lower.endswith(
+                REGISTRY_EXEMPT_SUFFIXES
             )
             if not exempt:
-                violations.append(f"{original}: DDI or MIDAS name under registry/")
+                violations.append(f"{raw}: DDI or MIDAS name under registry/")
+
+        if not full.is_file():
+            continue
+
+        if raw not in SIZE_EXEMPT_PATHS and full.stat().st_size > SIZE_LIMIT_BYTES:
+            violations.append(f"{raw}: larger than 5 MB")
+            continue
+
+        data = full.read_bytes()
+        for problem in _content_problems(raw, lower, data):
+            violations.append(f"{raw}: {problem}")
+
+        kind = _sniff(data)
+        if kind in ("ZIP", "GZIP"):
+            violations.append(f"{raw}: {kind} content")
+        elif kind is not None and not _figure_exempt(lower):
+            violations.append(f"{raw}: {kind} image content")
     return violations
 
 
