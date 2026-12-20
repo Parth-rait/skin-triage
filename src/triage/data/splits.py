@@ -106,6 +106,10 @@ def assign_groups(df: pd.DataFrame, evidence: pd.DataFrame) -> pd.DataFrame:
     return work
 
 
+def evidence_sweep(df: pd.DataFrame, evidence: pd.DataFrame) -> dict:
+    raise NotImplementedError("Task 9 red: evidence_sweep")
+
+
 def mark_contradictions(df: pd.DataFrame, evidence: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Exclude both images of every verified pair with two different subtypes (decision 09, ruling 3).
 

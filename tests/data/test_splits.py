@@ -40,6 +40,7 @@ from triage.data.splits import (
     assign_groups,
     calibration_counts,
     canonical_csv,
+    evidence_sweep,
     h1_counts,
     isic_patient_span,
     make_source_split,
@@ -589,12 +590,13 @@ def _plant_lesion(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def _plant_patient(frame: pd.DataFrame) -> pd.DataFrame:
+    """Give one PAD row another patient's ID (a test-split patient). Its group and lesion are unchanged,
+    so only the patient check can catch it."""
     pad = frame[(frame["dataset"] == "padufes20") & frame["split"].notna()]
-    counts = pad.groupby("patient_id").size()
-    patient = counts[counts > 1].index[0]
-    rows = pad[pad["patient_id"] == patient].index
+    row = pad[pad["split"] == "pool"].index[0]
+    other = pad[pad["split"] == "test"].iloc[0]["patient_id"]
     out = frame.copy()
-    out.at[rows[0], "split"] = "pool" if out.at[rows[0], "split"] == "test" else "test"
+    out.at[row, "patient_id"] = other
     return out
 
 
@@ -615,12 +617,49 @@ def _plant_cross_dataset(frame: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-@pytest.mark.parametrize("plant", [_plant_lesion, _plant_patient, _plant_duplicate, _plant_cross_dataset],
-                         ids=["lesion", "patient", "duplicate", "cross_dataset"])
-def test_t9_4_planted_leak_in_committed_files_raises(plant) -> None:
+# The cross-dataset plant is caught by the group check: the ISIC group sits in a source split and the
+# target row in a target split, so the group is in two splits before the cross-dataset check runs.
+# That check cannot be reached on its own, because source and target split names never coincide.
+@pytest.mark.parametrize(("plant", "match"), [
+    (_plant_lesion, "lesion in two splits"),
+    (_plant_patient, "patient in two splits"),
+    (_plant_duplicate, "duplicate cluster in two splits"),
+    (_plant_cross_dataset, "duplicate cluster in two splits"),
+], ids=["lesion", "patient", "duplicate", "cross_dataset"])
+def test_t9_4_planted_leak_in_committed_files_raises(plant, match: str) -> None:
     planted = plant(_committed_frame())
-    with pytest.raises(LeakageError):
+    with pytest.raises(LeakageError, match=match):
         assert_no_leakage(planted)
+
+
+def test_registry_isic_patient_span_matches_build_report() -> None:
+    combined = _committed_frame()
+    span = isic_patient_span(combined)
+    report = json.loads((SPLITS_DIR / "build_report.json").read_text(encoding="utf-8"))
+    assert span["isic_patients_spanning_splits"] == report["isic_patients"]["isic_patients_spanning_splits"]
+    assert span["isic_patients_with_more_than_one_lesion"] == report["isic_patients"][
+        "isic_patients_with_more_than_one_lesion"]
+
+
+def test_evidence_sweep_counts_cross_lesion_pairs_and_treats_missing_ids_as_cross() -> None:
+    same = _distinct_hash("sweep photo")
+    rows = [_img("ISIC_W1", subtype="NONE", lesion="LW1", phash=same),
+            _img("ISIC_W2", subtype="NONE", lesion="LW1", phash=same),
+            _img("ISIC_W3", subtype="NONE", lesion="LW3", phash=same),
+            _img("ISIC_W4", subtype="NONE", lesion="LW4", phash=same)]
+    rows[3]["lesion_id"] = None  # a missing lesion ID is never the same lesion
+    df = _frame(rows)
+    evidence = _evidence(df, [
+        ("isic2019", "ISIC_W1", "isic2019", "ISIC_W2", 0.99, True),   # same lesion: not cross
+        ("isic2019", "ISIC_W1", "isic2019", "ISIC_W3", 0.95, False),
+        ("isic2019", "ISIC_W2", "isic2019", "ISIC_W4", 0.50, False),
+        ("isic2019", "ISIC_W3", "isic2019", "ISIC_W4", 0.97, False),
+        ("isic2019", "ISIC_W1", "isic2019", "ISIC_W4", 0.91, False),
+    ])
+    sweep = evidence_sweep(df, evidence)
+    assert sweep["cross_lesion_pairs"] == 4
+    assert sweep["pass"] == {"0.9": 3, "0.93": 2, "0.95": 2, "0.96": 1}
+    assert sweep["median"] == pytest.approx(0.93)
 
 
 def test_registry_sha256sums_match_files() -> None:
