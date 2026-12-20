@@ -8,7 +8,7 @@ Source: `src/triage/data/labels.py` (plan 3.3). Every count in this file is chec
 - Fitzpatrick17k labels, tone and type counts (`test_m2_real_fitzpatrick17k_labels_and_counts`);
 - PAD-UFES-20 image, lesion and type counts (`test_m2_real_padufes20_images_lesions_and_counts`).
 
-Authoritative run: fresh clone of commit 742da75 in Slurm job 23163 (`make test` and `make test-real`, both exit 0; log `~/skin-triage-run/task8/logs/task8-r8fresh2-23163.out`). The table values were produced by the earlier runs of the same code (jobs 23133, 23140 and 23144). These are **aggregate counts only**; no rows, image IDs or lesion IDs are in this file.
+Authoritative run: fresh clone of commit 1d1e516 in Slurm job 23165 (`make test` 248 passed and `make test-real` 5 passed, both exit 0; log `~/skin-triage-run/task8/logs/task8-lownotes-23165.out`). Job 23163 (commit 742da75) ran the same tests before the low notes. The table values were produced by earlier runs of the same mapping (jobs 23133, 23140 and 23144). The R8 fixes change raising and device behaviour, not counts; the real tests in job 23163 confirm this. These are **aggregate counts only**; no rows, image IDs or lesion IDs are in this file.
 
 Definitions used for every table:
 - **Images** = rows after harmonisation and not excluded (`usable_for` is `all` or `train_only`).
