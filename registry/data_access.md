@@ -19,14 +19,14 @@ Status key: `have` (downloaded, size and checksum recorded), `needs_human` (a pe
 | ISIC Archive metadata, collection 425 (MILK10k) | have | 105 JSON pages | small |
 | Fitzpatrick17k labels (original) | have | 1 CSV | 4 MB |
 | Fitzpatrick17k-C labels | have | 1 CSV | 4 MB |
-| PAD-UFES-20 | needs_human | none | none |
+| PAD-UFES-20 | have | 1 zip (3 nested image zips with 2,298 PNGs, plus metadata.csv) | about 3.6 GB |
 | Fitzpatrick17k-C images | needs_human | none | none |
 | DDI | needs_human | none | none |
 | MIDAS | needs_human | none | none |
 | PanDerm-Base weights | needs_human (optional) | none | none |
 | Fitzpatrick17k original images | refused (not scraped) | none | none |
 
-Total on disk: 9.5 GB (`du -sh`, run 20 Dec). Files: 372 in the raw tree, 0 partial.
+Total on disk: about 13.1 GB (9.5 GB for ISIC, MILK10k and Fitzpatrick17k, plus 3.6 GB for PAD-UFES-20).
 
 ## Public datasets
 
@@ -45,6 +45,7 @@ Total on disk: 9.5 GB (`du -sh`, run 20 Dec). Files: 372 in the raw tree, 0 part
 | ISIC Archive, collection 425 (MILK10k) | have | https://api.isic-archive.com/api/v2/images/search/?collections=425 (JSON) | per image | 105 pages, 10,480 images | concat `bd2b414c…679d8` | No |
 | Fitzpatrick17k labels | have | https://raw.githubusercontent.com/mattgroh/fitzpatrick17k/master/fitzpatrick17k.csv | MIT (repo licence) | 4,104,341 | `851dfaab…4a1cd` | No |
 | Fitzpatrick17k-C labels | have | https://zenodo.org/records/12739457 (file Fitzpatrick17k-C.csv; Zenodo md5 matched) | CC BY 4.0 | 4,304,252 | `bfc28411…d219` | No |
+| PAD-UFES-20 (images and metadata) | have | https://data.mendeley.com/public-api/zip/zr7vgbcyr2/download/1 (redirects to Mendeley's S3 zip; the "Download All" route) | CC BY 4.0 | 3,593,344,681 (zip) | zip `e8c7e17b…e933c`; metadata.csv `14d14523…9527` | No |
 
 The MILK10k metadata, supplement and ground truth files are single-part in S3, so their S3 ETag (MD5) was checked
 during download. The sha256 values above are the full values from the checksum file.
@@ -63,16 +64,16 @@ Notes:
 
 ## Datasets that need a person (or are not fetched)
 
-### PAD-UFES-20 — `needs_human`
+### PAD-UFES-20 — `have` (fetched 20 Dec via the Mendeley public API)
 - Record: https://data.mendeley.com/datasets/zr7vgbcyr2/1 (DOI 10.17632/zr7vgbcyr2.1)
 - Licence: CC BY 4.0 (from the Mendeley page). Attribution: Pacheco et al., Data in Brief 2020.
-- Size: not verified. The Mendeley file list could not be reached; the link found in a third-party listing
-  returned 403.
-- Steps:
-  1. Open the record above in a browser.
-  2. Click "Download All" (or download the single zip). Save it to your Mac.
-  3. Upload it to the cluster with the MCP upload tool to `/scratch/parth.rait.pg26/triage/raw/padufes20/`.
-  4. Tell the agent the file name. It will record its sha256, and the zip will be tested.
+- Downloaded: `https://data.mendeley.com/public-api/zip/zr7vgbcyr2/download/1`, which redirects to Mendeley's
+  S3 zip. It is one 3,593,344,681-byte zip holding `images/imgs_part_1..3.zip` (911 + 659 + 728 = 2,298 PNGs,
+  all nested zips pass the test) and `metadata.csv`. The inner metadata.csv sha256 equals the API value.
+- Path: `/scratch/parth.rait.pg26/triage/raw/padufes20/zr7vgbcyr2-1.zip`. Zip test and counts: job 23118 (outer) and job 23120 (nested), both COMPLETED exit 0.
+- Not used: the `public-files/.../file_downloaded` URLs returned a Cloudflare bot-challenge page ("Just a moment..."),
+  so those were not used and no challenge was bypassed.
+- Still open: the zip is not extracted (Task 7's job). The nested zips were tested in memory only.
 
 ### DDI (Diverse Dermatology Images) — `needs_human`
 - Portal: https://stanfordaimi.azurewebsites.net/datasets/ (dataset ID 35866158-8196-48d8-87bf-50dca81df965),
@@ -129,6 +130,9 @@ Notes:
 | Raw download (first run) | PID 1420999 on master1 (login node), nohup | Stopped by hand while paging (see note), then resumed |
 | Raw download (second run) | PID 1539094 on master1, nohup, log `…/raw/download.log` | `END failed=0` |
 | Zip test (ISIC 2019 input, MILK10k input and test) | Slurm job 23096 (rtx, CPU, 2 cores, 4 GB, 1 h) | COMPLETED, exit 0, 29 s. ZIP_TEST_OK for all three. JPEG counts: ISIC 2019 input 25,331; MILK10k training 10,480; MILK10k test 958 |
+| PAD-UFES-20 zip download | login-node nohup script `~/skin-triage-run/data/pa_fetch.sh` (curl, nice 10) | Completed on the first try: 3,593,344,681 bytes |
+| PAD-UFES-20 outer zip test and sha256 | Slurm job 23118 (rtx, CPU, 2 cores, 4 GB, 30 min) | COMPLETED, exit 0. ZIP_TEST_OK, 3 nested zips and 1 csv |
+| PAD-UFES-20 nested zip test and counts | Slurm job 23120 (rtx, CPU, 2 cores, 12 GB, 45 min) | COMPLETED, exit 0. All testzip None; 2,298 PNGs; inner metadata.csv sha matches the API |
 
 Note on the first run: I stopped PID 1420999 by hand while it was paging the ISIC API. I misread the 100-item page
 cap as a loop bug; it was normal paging. The first run had also failed the MILK10k training input on an MD5 check
