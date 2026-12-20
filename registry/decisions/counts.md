@@ -2,7 +2,7 @@
 
 Date: 2026-12-20. Owner: Task 8 (label harmonisation). Status: **Task 8 implemented; not yet reviewed** (R8 pending).
 
-Source: `src/triage/data/labels.py` (plan 3.3), run on the Plaksha cluster in job 23133 (`counts_job.py`, log `~/skin-triage-run/task8/logs/task8-verify-23133.out`). These are **aggregate counts only**; no rows, image IDs or lesion IDs are in this file.
+Source: `src/triage/data/labels.py` (plan 3.3), run on the Plaksha cluster from a fresh clone of commit 804ab67 in job 23140 (script `~/skin-triage-run/task8/scripts/counts_job.py`, log `~/skin-triage-run/task8/logs/task8-fresh2-23140.out`). Earlier run with the same counts: job 23133. These are **aggregate counts only**; no rows, image IDs or lesion IDs are in this file.
 
 Definitions used for every table:
 - **Images** = rows after harmonisation and not excluded (`usable_for` is `all` or `train_only`).
@@ -49,6 +49,8 @@ MILK10k tone, by lesion (usable lesions; tone 0 = darkest, 5 = lightest; scale "
 | 5 | 23 | 213 | 41 | 2 | 103 |
 
 Tone 0 has only 6 lesions. The tone group bins are pending a decision (see below).
+
+Unconfirmed MILK10k cancer lesions: 3 (BCC 2 at tones M:3 and M:4, SCC 1 at M:3). Their tone groups are small, so they do not change the confirmed tone picture.
 
 ## PAD-UFES-20 (metadata.csv in the zip; scale Fitzpatrick; blank tone for 804 images)
 
@@ -99,7 +101,7 @@ Cancer totals by skin tone (MEL + BCC + SCC): I-II 958, III-IV 564, V-VI 143, un
 
 Judgement calls to confirm (recorded in the code's mapping tables and the Task 8 report):
 1. **Lentigo maligna** (Fitzpatrick17k, 83 images): mapped to MEL because plan 3.3 lists it there. The Task 8 brief listed it as an example of an ambiguous label. Reviewer to confirm.
-2. **Diagnosis_3 missing** (ISIC 2019: 253 images, MILK10k: 126 images): mapped to NONE when diagnosis_1 is "Benign" (benign vascular, inflammatory and similar). Needed to reproduce the planned NONE counts (15,988 and 1,476). Reviewer to confirm.
+2. **Diagnosis_3 missing** (ISIC 2019: 253 images; MILK10k: 126 images = 63 lesions): mapped to NONE only when diagnosis_1 is "Benign" and diagnosis_2 is one of five benign groups (vascular, fibro-histiocytic, inflammatory or infectious, benign-other, exogenous). Any other benign group raises. Needed to reproduce the planned NONE counts (15,988 and 1,476). Reviewer to confirm.
 3. **MILK10k tone groups**: per-level groups `M:0` to `M:5`, with no pooling. Plan 3.3 gives only the example "M:0-1". The real bins are a scientific definition and are still open.
 4. **PAD-UFES-20 lesion key**: `patient_id|lesion_id` (1,891 lesions) against plan 2.1's 1,641. Needs a decision.
 5. **Fitzpatrick17k benign labels**: 103 benign or non-neoplastic labels mapped to NONE by explicit list. Each was checked against the file's `three_partition_label` (benign or non-neoplastic). The file has 114 distinct labels, all covered.
