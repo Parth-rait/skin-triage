@@ -13,7 +13,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.ticker import PercentFormatter  # noqa: E402
+from matplotlib.ticker import MaxNLocator, PercentFormatter  # noqa: E402
 
 from triage.config import load_study  # noqa: E402
 
@@ -94,11 +94,10 @@ def promised_line(ax, *, vertical: bool = False) -> None:
 
 
 def percent_axis(ax, axis: str = "y") -> None:
-    formatter = PercentFormatter(1.0, decimals=None)
-    if axis == "y":
-        ax.yaxis.set_major_formatter(formatter)
-    else:
-        ax.xaxis.set_major_formatter(formatter)
+    """Percent ticks, at most five, with as many decimals as the ticks need."""
+    target = ax.yaxis if axis == "y" else ax.xaxis
+    target.set_major_formatter(PercentFormatter(1.0, decimals=None))
+    target.set_major_locator(MaxNLocator(nbins=5))
 
 
 def build(plan: Plan, draw: Callable) -> plt.Figure:

@@ -282,7 +282,7 @@ def plan_f6(result) -> Plan:
     ref = float(result["referral_rate"])
     rows = [{"observed_low": float(result["observed_low"]), "observed_high": float(result["observed_high"])}]
     notes = (f"referral rate: {ref:.0%} of people referred",)
-    return Plan(TITLES["F6"], example_flag(result), SINGLE_IN, 3.2, ("miss rate",), rows=rows,
+    return Plan(TITLES["F6"], example_flag(result), DOUBLE_IN, 3.2, ("miss rate",), rows=rows,
                 bars=bars, notes=notes)
 
 
