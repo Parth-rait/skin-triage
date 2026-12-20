@@ -36,3 +36,29 @@
 - Fitzpatrick NONE entries that are genetic or histiocytic conditions;
 - the PAD key (decision 07);
 - how excluded rows are represented.
+
+## Cycle 1 (reviewed 742da75 code + 3a9fa5e counts.md): APPROVED (agent level)
+**Implementer fixes:**
+- Red run 23159: 10 failed, 39 passed.
+- Job 23161: 1 fixture failure, rightly caught by M5; fixed.
+- Authoritative job 23163: make test 248 passed; check_tracked 87 files clean; make test-real 5 passed.
+
+**Reviewer reproduction, job 23164** (own fresh clone of 742da75, exit 0:0). Log: `~/skin-triage-run/review8/logs/review8-r2-23164.out`.
+- `make test`: 248 passed, 7 deselected; check_tracked 87 files, no violations.
+- `make test-real`: 5 passed. The five real tests are T8.6, T8.7, the ISIC image type (all 25,331 "dermoscopic", read from the archive field), the Fitzpatrick17k exact counts and the PAD exact counts. All use `==`.
+- Negative control (Keratoacanthoma → NONE): 1 failed. It is caught, now first by the M5 hierarchy check.
+
+**Findings:**
+- H1, H2, M1–M5, L1 and L2 are each resolved as ruled.
+- The H1 raise cannot fire on the real data: every d3-missing row is either a collision or a whitelisted benign group.
+
+**Low notes, sent back before merge:**
+- The T8.2 fixture comment wrongly says AK d1 is "Benign"; the real value is "Indeterminate".
+- The counts.md provenance wording needs tightening.
+- The PAD zip name is hard-coded.
+
+**Added for the human R8 reader:** the M5 hierarchy rule, which raises on any disagreement between d1 and d3.
+
+## Status
+- Agent-level APPROVED. Merge waits for the low-note commit and a green fresh-clone run.
+- **DONE also waits for the human R8 reader**, who must check the judgement calls listed under cycle 0 plus M5.
