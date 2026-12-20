@@ -177,8 +177,113 @@ def test_T4_11_internal_failure_gives_abstain_not_monitor(monkeypatch, helper):
     r = decide("PASS", 0.0, "A", {"A": art("A", threshold=0.3)}, HASH)
     assert r.state == "ABSTAIN"
     assert r.reasons == ["internal error: RuntimeError"]
-    assert r.score == 0.0
+    assert r.score is None
     assert r.artifact is None
+
+
+def test_failure_while_building_decision_still_returns_minimal_abstain(monkeypatch):
+    real_decision = decide_mod.Decision
+
+    def fragile(**kwargs):
+        if kwargs["reasons"] == ["internal error: RuntimeError"]:
+            raise ValueError("cannot build")
+        return real_decision(**kwargs)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(decide_mod, "_decide", boom)
+    monkeypatch.setattr(decide_mod, "Decision", fragile)
+    r = decide("PASS", 0.0, "A", {"A": art("A", threshold=0.3)}, HASH)
+    assert r.state == "ABSTAIN" and r.score is None and r.reasons == ["internal error"]
+
+
+# ---- hardening against adversarial inputs (safety review) ----
+
+class LyingDict(dict):
+    def __getitem__(self, key):
+        return art(key, threshold=0.9)  # would turn REFER at 0.5 into MONITOR
+
+    def values(self):
+        return [art("A", threshold=0.9)]
+
+
+def test_dict_subclass_with_lying_getitem_abstains():
+    arts = LyingDict({"A": art("A", threshold=0.3)})
+    r = decide("PASS", 0.5, "A", arts, HASH)
+    assert r.state == "ABSTAIN"
+
+
+def test_dict_subclass_with_lying_values_abstains():
+    arts = LyingDict({"A": art("A", threshold=0.3)})
+    r = decide("PASS", 0.5, None, arts, HASH)
+    assert r.state == "ABSTAIN"
+
+
+class FloatLie(float):
+    def __float__(self):
+        return 0.1  # honest value 0.5 would REFER at threshold 0.3
+
+
+class FloatRaise(float):
+    def __float__(self):
+        raise RuntimeError("no float for you")
+
+
+class ObjRaise:
+    def __float__(self):
+        raise RuntimeError("no float for you")
+
+
+def test_float_subclass_with_lying_float_abstains():
+    r = decide("PASS", FloatLie(0.5), "A", {"A": art("A", threshold=0.3)}, HASH)
+    assert r.state == "ABSTAIN"
+    assert r.score is None
+
+
+@pytest.mark.parametrize("score", [FloatRaise(0.5), ObjRaise()])
+def test_score_whose_float_raises_abstains_without_escaping(score):
+    r = decide("PASS", score, "A", {"A": art("A", threshold=0.3)}, HASH)
+    assert r.state == "ABSTAIN"
+    assert r.score is None
+
+
+@pytest.mark.parametrize("empty", ["", None])
+def test_empty_or_non_str_pipeline_hash_abstains(empty):
+    arts = {"A": art("A", pipeline_hash=empty if isinstance(empty, str) else "x")}
+    r = decide("PASS", 0.2, "A", arts, empty)
+    assert r.state == "ABSTAIN"
+
+
+def test_empty_artifact_hash_with_empty_pipeline_hash_never_monitors():
+    arts = {"A": art("A", pipeline_hash="")}
+    r = decide("PASS", 0.2, "A", arts, "")
+    assert r.state == "ABSTAIN"
+    assert r.state != "MONITOR"
+
+
+class ForgedKey(str):
+    def __hash__(self):
+        return 0
+
+    def __eq__(self, other):
+        return True
+
+
+def test_forged_key_abstains():
+    arts = {ForgedKey("A"): art("A", threshold=0.3)}
+    r = decide("PASS", 0.2, "A", arts, HASH)
+    assert r.state == "ABSTAIN"
+
+
+def test_artifact_value_must_be_exact_type():
+    class Sub(CalibrationArtifact):
+        pass
+
+    base = art("A", threshold=0.3)
+    sub = Sub(**base.model_dump())
+    r = decide("PASS", 0.2, "A", {"A": sub}, HASH)
+    assert r.state == "ABSTAIN"
 
 
 # ---- R4 cycle 2: None-keyed ungrouped artifacts and the reviewer's counterexample ----
