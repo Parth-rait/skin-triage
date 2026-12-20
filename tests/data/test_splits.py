@@ -8,6 +8,7 @@ the same bytes. Synthetic frames unless marked `real`.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import io
 import json
@@ -39,9 +40,12 @@ from triage.data.splits import (
     assert_no_leakage,
     assign_groups,
     calibration_counts,
+    _check_cross_dataset,
     canonical_csv,
     evidence_sweep,
     h1_counts,
+    prepare_split_inputs,
+    split_file_bytes,
     isic_patient_span,
     make_source_split,
     make_target_split,
@@ -682,3 +686,142 @@ def test_t9_6_same_seed_gives_same_bytes_and_other_seed_differs() -> None:
     other = canonical_csv(df.assign(split=make_source_split(df, seed=1)))
     assert hashlib.sha256(first).hexdigest() == hashlib.sha256(again).hexdigest()
     assert first != other
+
+
+# ---- review-09 repair: O1 cluster_id, F5 dataset names, F7 cross-dataset line, F8 paths ------
+
+KNOWN_DATASETS = ("isic2019", "milk10k", "padufes20", "fitzpatrick17k", "midas", "ddi")
+
+
+def test_o1_pad_rows_of_one_patient_can_have_different_clusters_in_one_group() -> None:
+    rows = [_img("PAT_7_1_1.png", dataset="padufes20", lesion="PAT_7|1", patient="PAT_7", subtype="BCC",
+                 confirmed=True),
+            _img("PAT_7_2_1.png", dataset="padufes20", lesion="PAT_7|2", patient="PAT_7", subtype="NONE")]
+    df = assign_groups(_frame(rows), _no_evidence())
+    assert df["cluster_id"].nunique() == 2, "two photographs with no link are two clusters"
+    assert df["group"].nunique() == 1, "one patient is one group (decision 07)"
+
+
+def test_o1_committed_split_files_carry_cluster_id() -> None:
+    for name in SPLIT_FILES:
+        header = (SPLITS_DIR / name).read_text(encoding="utf-8").split("\n", 1)[0].split(",")
+        assert "cluster_id" in header, f"{name} has no cluster_id column: {header}"
+
+
+@pytest.mark.parametrize("name", ["DDI", "ddi ", " midas", "MIDAS", "Milk10k", "isic2019 ", "pad", ""])
+def test_f5_unknown_dataset_name_raises_before_any_split_decision(name: str) -> None:
+    assert name not in KNOWN_DATASETS
+    isic_row = _img("ISIC_F5", subtype="NONE")
+    bad_row = _img("F5_BAD", dataset=name, subtype="NONE")
+    frame = _frame([isic_row, bad_row])
+    with pytest.raises(ValueError, match="unknown dataset"):
+        assign_groups(frame, _no_evidence())
+    with pytest.raises(ValueError, match="unknown dataset"):
+        make_source_split(_frame([bad_row]), seed=0)
+    target = _frame([_img("MIL_F5", dataset="milk10k", subtype="MEL", confirmed=True), bad_row])
+    with pytest.raises(ValueError, match="unknown dataset"):
+        make_target_split(target, draw=0)
+    with pytest.raises(ValueError, match="unknown dataset"):
+        assert_no_leakage(_sf([{"dataset": name, "image_id": "F5", "lesion_id": "L", "patient_id": None,
+                                "group": "G", "split": "pool"}]))
+
+
+@pytest.mark.parametrize("name", ["milk10k", "midas", "padufes20", "fitzpatrick17k"])
+def test_f5_exact_known_names_are_not_rejected_as_unknown(name: str) -> None:
+    frame = _sf([{"dataset": name, "image_id": "K1", "lesion_id": "KL", "patient_id": None,
+                  "group": "GK", "split": "pool"}])
+    assert_no_leakage(frame)
+
+
+def test_f7_cross_dataset_branch_alone_catches_a_shared_group() -> None:
+    # Built to bypass the group check: this helper is the second line on its own.
+    assigned = pd.DataFrame({"dataset": ["isic2019", "milk10k"], "group": ["G1", "G1"],
+                             "split": ["train", "pool"]})
+    with pytest.raises(LeakageError, match="cross-dataset duplicate"):
+        _check_cross_dataset(assigned)
+    clean = pd.DataFrame({"dataset": ["isic2019", "milk10k"], "group": ["G1", "G2"],
+                          "split": ["train", "pool"]})
+    _check_cross_dataset(clean)
+
+
+def test_f8_no_personal_paths_in_task9_code() -> None:
+    repo = Path(__file__).resolve().parents[2]
+    forbidden = ["/home/", "/Users/", "pa" + "rth"]
+    for rel in ["src/triage/data/dedupe.py", "src/triage/data/splits.py", "slurm/task9_span_check.sh"]:
+        text = (repo / rel).read_text(encoding="utf-8")
+        for word in forbidden:
+            assert word not in text, f"{rel} contains {word!r}"
+
+
+# ---- review-09 repair: F3 real rebuild against the committed sha256; F2 lesion keys ------------
+
+def _real_path(env: str, default: Path) -> Path:
+    return Path(os.environ.get(env, str(default)))
+
+
+PERSIST = _real_path("TRIAGE_PERSIST_ROOT", Path.home() / "skin-triage-run" / "persist" / "task9")
+DERIVED = _real_path("TRIAGE_DERIVED_ROOT", Path(f"/scratch/{os.environ.get('USER', '')}/triage/derived"))
+
+
+def _sums() -> dict[str, str]:
+    out = {}
+    for line in (SPLITS_DIR / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            digest, name = line.split("  ", 1)
+            out[name] = digest
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def _real_prepared():
+    evidence = PERSIST / "verified_pairs.csv"
+    hashes = PERSIST / "image_hashes.csv"
+    assert evidence.exists(), f"missing persisted evidence {evidence}"
+    assert hashes.exists(), f"missing persisted hash table {hashes}"
+    return prepare_split_inputs(RAW, hashes, evidence, seed=0)
+
+
+@pytest.mark.real
+def test_f3_real_rebuild_of_source_and_target_draw0_matches_committed_sha256() -> None:
+    df, source, target0 = _real_prepared()
+    report = json.loads((SPLITS_DIR / "build_report.json").read_text(encoding="utf-8"))
+    evidence_sha = hashlib.sha256((PERSIST / "verified_pairs.csv").read_bytes()).hexdigest()
+    assert evidence_sha == report["evidence"]["file_sha256"], "persisted evidence is not the build's evidence"
+    sums = _sums()
+    for name, data in split_file_bytes(df, source, target0).items():
+        assert hashlib.sha256(data).hexdigest() == sums[name], f"{name} does not rebuild to the committed sha256"
+
+
+@pytest.mark.real
+def test_f3_changed_seed_root_is_caught_by_the_rebuild(monkeypatch) -> None:
+    df, _, _ = _real_prepared()
+    sums = _sums()
+    monkeypatch.setattr(splits, "SEED_ROOT", splits.SEED_ROOT + 1)
+    changed = split_file_bytes(df, pd.Series(dtype=object, index=df.index),
+                               make_target_split(df, 0))
+    assert hashlib.sha256(changed["milk10k_target_draw0.csv"]).hexdigest() != sums["milk10k_target_draw0.csv"], \
+        "a changed SEED_ROOT must change the draw-0 file, so the real check would fail"
+
+
+@pytest.mark.real
+def test_f2_isic_metadata_and_api_lesion_keys_define_the_same_lesions() -> None:
+    meta = pd.read_csv(RAW / "isic2019" / "ISIC_2019_Training_Metadata.csv", dtype=str, keep_default_na=False)
+    meta["image"] = meta["image"].str.replace("_downsampled", "", regex=False)
+    api = _api_frame("65")[["isic_id", "lesion_id"]].rename(columns={"isic_id": "image", "lesion_id": "api_lesion"})
+    both = meta[["image", "lesion_id"]].merge(api, on="image", validate="one_to_one")
+    assert both["api_lesion"].notna().all()
+    present = both[both["lesion_id"] != ""]
+    assert len(present) == 11847, f"expected 11,847 rows with both keys, got {len(present)}"
+    assert present.groupby("lesion_id")["api_lesion"].nunique().max() == 1, "a metadata lesion maps to two API lesions"
+    assert present.groupby("api_lesion")["lesion_id"].nunique().max() == 1, "an API lesion maps to two metadata lesions"
+    assert ((both["lesion_id"] == "") & both["api_lesion"].notna()).sum() == 417
+    assert ((both["lesion_id"] != "") & both["api_lesion"].isna()).sum() == 0
+    # No lesion under either key crosses a source split (committed file; API key = build lesion_id).
+    split = pd.read_csv(SPLITS_DIR / "isic2019_source_seed0.csv", dtype=str, keep_default_na=False)
+    split = split.merge(meta[["image", "lesion_id"]].rename(columns={"image": "image_id", "lesion_id": "meta_lesion"}),
+                        on="image_id", how="left", validate="one_to_one")
+    by_api = split.groupby("lesion_id")["split"].nunique()
+    assert int((by_api > 1).sum()) == 0, "an API lesion crosses a source split"
+    with_meta = split[split["meta_lesion"] != ""]
+    by_meta = with_meta.groupby("meta_lesion")["split"].nunique()
+    assert int((by_meta > 1).sum()) == 0, "a metadata lesion crosses a source split"

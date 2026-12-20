@@ -272,6 +272,18 @@ def make_target_split(df: pd.DataFrame, draw: int) -> pd.Series:
     return out
 
 
+def _check_cross_dataset(assigned: pd.DataFrame) -> None:
+    raise NotImplementedError("review-09 repair red: _check_cross_dataset")
+
+
+def prepare_split_inputs(raw_root: Path, hashes_csv: Path, evidence_csv: Path, seed: int):
+    raise NotImplementedError("review-09 repair red: prepare_split_inputs")
+
+
+def split_file_bytes(df: pd.DataFrame, source: pd.Series, target0: pd.Series) -> dict:
+    raise NotImplementedError("review-09 repair red: split_file_bytes")
+
+
 def assert_no_leakage(splits: pd.DataFrame) -> None:
     """Raise LeakageError on any leak. `splits` needs dataset, image_id, lesion_id, patient_id, group, split.
 
