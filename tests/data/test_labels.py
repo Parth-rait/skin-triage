@@ -62,8 +62,9 @@ def test_t8_1_scc_family_is_scc_with_y1() -> None:
 def test_t8_2_actinic_keratosis_is_ak_train_only() -> None:
     isic = harmonise(
         "isic2019",
-        # diagnosis_1 is Benign for AK, as in the real archive (M5 checks this hierarchy).
-        isic_frame({"isic_id": "ISIC_4", "diagnosis_1": "Benign",
+        # diagnosis_1 is Indeterminate for AK, as in the real archive (all 867 ISIC AK images and
+        # the MILK AK rows). M5 only forbids Malignant here, so Indeterminate is accepted.
+        isic_frame({"isic_id": "ISIC_4", "diagnosis_1": "Indeterminate",
                     "diagnosis_2": "Benign epidermal proliferations",
                     "diagnosis_3": "Solar or actinic keratosis"}),
     )
@@ -376,6 +377,9 @@ def test_benign_missing_diagnosis_3_is_none_by_hierarchy() -> None:
 # ---- Real data (cluster only): T8.6 and T8.7 ----------------------------------------
 
 RAW = Path(os.environ.get("TRIAGE_RAW", f"/scratch/{os.environ.get('USER', '')}/triage/raw"))
+# PAD-UFES-20 archive name on the cluster. Must match the file recorded in
+# registry/checksums/raw_archives.sha256 (and registry/data_access.md).
+PAD_ARCHIVE = "zr7vgbcyr2-1.zip"
 
 
 def _isic_collection_frame(collection: str) -> pd.DataFrame:
@@ -450,7 +454,7 @@ def _fitz_real() -> pd.DataFrame:
 def _pad_real() -> pd.DataFrame:
     import zipfile
 
-    with zipfile.ZipFile(RAW / "padufes20" / "zr7vgbcyr2-1.zip") as archive:
+    with zipfile.ZipFile(RAW / "padufes20" / PAD_ARCHIVE) as archive:
         with archive.open("metadata.csv") as handle:
             return pd.read_csv(handle, dtype=str, keep_default_na=False)
 
