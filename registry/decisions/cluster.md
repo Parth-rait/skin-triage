@@ -106,3 +106,15 @@ File count of `~/envs/triage`: **16,984** (limit 30,000), measured by the setup 
 The smoke test was written in the same step as the scripts. It was not run to fail first, because no GPU was free to run it on.
 
 Re-run after the GPU job starts: `sbatch slurm/smoke.sh` from `~/skin-triage-run/task3`. Then append the node, GPU, driver, exit code and timings here.
+
+### R3 fixes (cycle 1, decision 2026-12-20-03)
+
+- **One-off deviation, superseded:** on 2026-12-20 the first install was made with pip **on the login node** (the three `setup_login_fallback*.log` runs). That broke the rule that the login node is for network fetches only. This procedure replaces it. The live `~/envs/triage` is **not** rebuilt. It keeps its earlier install, and `~/envs/triage/READY` (job 23052) is the marker from that install.
+- **Pins:** `env/requirements-cluster.txt` is the `pip freeze --local` of the live venv: 45 exact pins. Lines marked `# --no-deps` (huggingface_hub 2.8.0, safetensors 0.8.0, timm 1.0.32, torchvision 0.28.0+cu130) are installed with `--no-deps`. `env/freeze.txt` is the full freeze, including system packages (torch 2.13.0, nvidia-*, triton, setuptools), for the record.
+- **Wheelhouse:** `env/fetch_wheels.sh` ran on the login node (network only, `nice -n 19`, cu130 extra index). Result: 45 wheels, 185 MB, in `/scratch/parth.rait.pg26/triage/wheels`, exit 0.
+- **Offline install:** `slurm/install_env.sh` is a CPU job (`--account=general --partition=rtx --cpus-per-task=4 --mem=8G --time=00:30:00`). It calls `env/setup_cluster.sh`, which runs `pip install --no-index --find-links .../wheels`. `ENV_DIR` selects the target (default `~/envs/triage`). Site-packages comes from `sysconfig`.
+- **Rebuild-from-nothing proof:** job **23074** built `/scratch/parth.rait.pg26/triage/envtest/triage` (a separate test dir, not the live env). State COMPLETED, exit 0:0, node cn02, elapsed 00:00:54.
+  - Asserts all passed: no `torch` or `nvidia-*` in the venv site-packages; `torch.__file__` under `/opt/ohpc/`; `pip check` clean.
+  - File count **17,011** (limit 30,000).
+  - `pip freeze --local` of the test env is **IDENTICAL** to the live env (45 lines each). The live list also matches the pins in `env/requirements-cluster.txt`.
+- **GPU smoke job 23054** (`slurm/smoke.sh`, `gpu:2g.48gb:1`): still **PENDING (Resources)** at 15:39, submitted 15:12. The scheduler estimates a start at 22:27. It was **not** cancelled and **not** run. T3.1, T3.2 (GPU check), T3.3 and nms are therefore **not run**. No other GPU job was submitted.
