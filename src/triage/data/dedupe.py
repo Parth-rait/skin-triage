@@ -280,3 +280,142 @@ def _scratch_tmp(root: str | None) -> str:
 
 def remove_tree(path: str) -> None:
     shutil.rmtree(path, ignore_errors=True)
+
+
+# ---- cluster command line -------------------------------------------------------------------
+
+PAD_ARCHIVE = "padufes20/zr7vgbcyr2-1.zip"  # member of padufes20.tar
+PAD_PARTS = ("images/imgs_part_1.zip", "images/imgs_part_2.zip", "images/imgs_part_3.zip")
+EXPECTED_IMAGES = {
+    ("isic2019", "train"): 25331,
+    ("milk10k", "train"): 10480,
+    ("milk10k", "test"): 958,
+    ("padufes20", "all"): 2298,
+}
+
+
+def archive_specs(tars_root: Path, tmp: str) -> list[dict[str, Any]]:
+    """The four image archives (PAD nested parts are copied to `tmp` first)."""
+    isic_tar = str(tars_root / "isic2019.tar")
+    milk_tar = str(tars_root / "milk10k.tar")
+    pad_tar = str(tars_root / "padufes20.tar")
+    parts = materialise(pad_tar, PAD_ARCHIVE, list(PAD_PARTS), tmp)
+    specs: list[dict[str, Any]] = [
+        {"dataset": "isic2019", "archive": "train", "id_rule": "isic",
+         "source": {"tar": isic_tar, "outer": "isic2019/ISIC_2019_Training_Input.zip"}},
+        {"dataset": "milk10k", "archive": "train", "id_rule": "stem",
+         "source": {"tar": milk_tar, "outer": "milk10k/MILK10k_Training_Input.zip"}},
+        {"dataset": "milk10k", "archive": "test", "id_rule": "stem",
+         "source": {"tar": milk_tar, "outer": "milk10k/MILK10k_Test_Input.zip"}},
+    ]
+    for part in PAD_PARTS:
+        specs.append({"dataset": "padufes20", "archive": "all", "id_rule": "basename",
+                      "source": {"zip": parts[part]}})
+    return specs
+
+
+def cmd_hash(tars_root: str, out: str, workers: int, tmp_root: str) -> int:
+    tmp = tempfile.mkdtemp(prefix="task9-pad-", dir=tmp_root)
+    try:
+        table = hash_tars(archive_specs(Path(tars_root), tmp), workers)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    counts = table.groupby(["dataset", "archive"]).size().to_dict()
+    for key, expected in EXPECTED_IMAGES.items():
+        got = int(counts.get(key, 0))
+        if got != expected:
+            raise SystemExit(f"hash: {key} has {got} images, expected {expected}")
+    digest = write_hash_table(table, out)
+    for key, value in sorted(counts.items()):
+        print(f"COUNT {key[0]} {key[1]} {value}")
+    print(f"HASH_TABLE {out} rows={len(table)} sha256={digest}")
+    return 0
+
+
+def cmd_evidence(tars_root: str, hashes: str, raw_root: str, out: str, sample: int, tmp_root: str) -> int:
+    import json
+
+    table = read_hash_table(hashes)
+    isic = table[(table["dataset"] == "isic2019")]
+    pad = table[table["dataset"] == "padufes20"]
+    milk_meta = pd.read_csv(Path(raw_root) / "milk10k" / "MILK10k_Training_Metadata.csv", dtype=str)
+    clinical_ids = set(milk_meta.loc[milk_meta["image_type"] == "clinical: close-up", "isic_id"])
+    milk = table[(table["dataset"] == "milk10k") & (table["archive"] == "train")]
+    milk_clinical = milk[milk["image_id"].isin(clinical_ids)]
+    report: dict[str, Any] = {}
+    isic_h = _as_u64(isic["phash"])
+    report["within_isic_histogram"] = distance_histogram(isic_h).tolist()
+    report["isic_vs_padufes_histogram"] = distance_histogram(isic_h, _as_u64(pad["phash"])).tolist()
+    report["isic_vs_milk_clinical_histogram"] = distance_histogram(
+        isic_h, _as_u64(milk_clinical["phash"])).tolist()
+    all_h = _as_u64(table["phash"])
+    pairs = near_pairs(all_h, HAMMING_THRESHOLD)
+    labels = components(len(table), pairs)
+    sizes = pd.Series(labels).value_counts()
+    report["hash_only_components_at_threshold"] = {
+        "threshold": HAMMING_THRESHOLD,
+        "largest": int(sizes.max()),
+        "size_histogram": {int(k): int(v) for k, v in sizes.value_counts().sort_index().items()},
+    }
+    report["recall_resaves"] = _resave_recall(Path(tars_root), table, sample, tmp_root)
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(report, fh, indent=1)
+    print(json.dumps(report)[:4000])
+    return 0
+
+
+def _resave_recall(tars_root: Path, table: pd.DataFrame, sample: int, tmp_root: str) -> dict[str, Any]:
+    """Resave `sample` ISIC originals as half-size JPEGs (q60) and as quarter-size JPEGs (q30); report distances."""
+    rng = np.random.default_rng(0)
+    isic = table[table["dataset"] == "isic2019"].reset_index(drop=True)
+    picks = rng.choice(len(isic), size=min(sample, len(isic)), replace=False)
+    result: dict[str, Any] = {}
+    variants = {"half_q60": (0.5, 60), "quarter_q30": (0.25, 30)}
+    dists: dict[str, list[int]] = {k: [] for k in variants}
+    with tarfile.open(tars_root / "isic2019.tar", "r:") as tar:
+        with zipfile.ZipFile(tar.extractfile("isic2019/ISIC_2019_Training_Input.zip")) as archive:
+            for p in picks:
+                row = isic.iloc[int(p)]
+                data = archive.read(row["member"])
+                original = Image.open(io.BytesIO(data)).convert("RGB")
+                for name, (scale, quality) in variants.items():
+                    small = original.resize(
+                        (max(1, int(original.width * scale)), max(1, int(original.height * scale))),
+                        Image.Resampling.LANCZOS,
+                    )
+                    buf = io.BytesIO()
+                    small.save(buf, format="JPEG", quality=quality)
+                    dists[name].append(hamming(phash_bytes(buf.getvalue()), int(row["phash"])))
+    for name, values in dists.items():
+        arr = np.asarray(values)
+        result[name] = {"n": int(len(arr)), "max": int(arr.max()), "mean": float(arr.mean()),
+                        "fraction_within_threshold": float((arr <= HAMMING_THRESHOLD).mean()),
+                        "histogram": np.bincount(arr, minlength=HIST_BINS)[:HIST_BINS].tolist()}
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="triage.data.dedupe")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p_hash = sub.add_parser("hash")
+    p_hash.add_argument("--tars-root", required=True)
+    p_hash.add_argument("--out", required=True)
+    p_hash.add_argument("--workers", type=int, default=12)
+    p_hash.add_argument("--tmp", required=True)
+    p_ev = sub.add_parser("evidence")
+    p_ev.add_argument("--tars-root", required=True)
+    p_ev.add_argument("--hashes", required=True)
+    p_ev.add_argument("--raw-root", required=True)
+    p_ev.add_argument("--out", required=True)
+    p_ev.add_argument("--sample", type=int, default=500)
+    p_ev.add_argument("--tmp", required=True)
+    args = parser.parse_args(argv)
+    if args.cmd == "hash":
+        return cmd_hash(args.tars_root, args.out, args.workers, args.tmp)
+    return cmd_evidence(args.tars_root, args.hashes, args.raw_root, args.out, args.sample, args.tmp)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

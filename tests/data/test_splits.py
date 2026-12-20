@@ -278,7 +278,7 @@ def test_target_row_sharing_a_cluster_with_isic_is_unsplit_and_passes_leak_check
     df = assign_groups(_frame(rows))
     target = make_target_split(df, draw=0)
     assert target[df["image_id"] == "IL_7_img"].isna().all()
-    source = make_source_split(df, seed=0)
+    source = make_source_split(df[df["dataset"] == "isic2019"], seed=0).reindex(df.index)
     assert_no_leakage(_combined(df, source, target))
 
 
