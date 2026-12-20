@@ -81,6 +81,8 @@ EXAMPLE_F4 = _df(
     "F4",
 )
 
+EXAMPLE_F4.attrs["n_cancers"] = 200  # calibration cancers behind each miss rate: rates are steps of 1/200
+
 EXAMPLE_F5 = _df(
     [
         {"model": "DINOv2", "cancer_type": "melanoma", "n_pos": 120,
@@ -142,6 +144,8 @@ EXAMPLE_F8 = _df(
     ],
     "F8",
 )
+
+EXAMPLE_F8.attrs["contrast"] = "clinical − dermoscopy"
 
 EXAMPLE_F9 = _df(
     [
@@ -272,6 +276,10 @@ def _height(n_rows: int) -> float:
     return max(2.4, 1.2 + 0.32 * n_rows)
 
 
+# Refer-everyone rows: 100% referral is exact by definition, so it has no interval (V2).
+_REFER_ALL = {"referral": 1.0, "referral_text": "100% (refer everyone)"}
+
+
 def _point(record: dict, name: str, colour: str, est: str, low: str, high: str, marker: str = "o") -> dict:
     """One drawn point with its referral rate and referral interval (single-camera layout)."""
     return {"name": name, "colour": colour, "marker": marker, "estimate": record[est], "low": record[low],
@@ -327,12 +335,31 @@ def plan_f3(result) -> Plan:
     return Plan(**_common(result), width=SINGLE_IN, height=3.6, panels=("miss rate", "referral rate"), rows=rows)
 
 
+def _n_cancers(result) -> int:
+    value = result.attrs.get("n_cancers") if isinstance(result, pd.DataFrame) else result.get("n_cancers")
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value <= 0:
+        raise ValueError("F4 input needs a positive integer 'n_cancers' (the calibration cancers behind each rate)")
+    return int(value)
+
+
+def f4_bin_edges(result) -> np.ndarray:
+    """Histogram edges centred on each possible miss rate k/n, so every bin has width 1/n. Raises off-grid rates."""
+    n = _n_cancers(result)
+    values = pd.to_numeric(_table(result, ["miss_rate"])["miss_rate"]).to_numpy(dtype=float)
+    scaled = values * n
+    if not np.allclose(scaled, np.round(scaled), atol=1e-6):
+        raise ValueError(f"F4: miss rates must be steps of 1/{n}; a value is off that grid")
+    k = np.round(scaled).astype(int)
+    return (np.arange(k.min(), k.max() + 2) - 0.5) / n
+
+
 def plan_f4(result) -> Plan:
     df = _table(result, ["miss_rate", "referral_rate"])
     _require_finite(df, ["miss_rate", "referral_rate"], "F4")
+    edges = f4_bin_edges(result).tolist()
     rows = df.to_dict("records")
     return Plan(**_common(result), width=SINGLE_IN, height=3.6, panels=("miss rate", "referral rate"), rows=rows,
-                notes=(f"{len(rows)} repeated calibrations",))
+                notes=(f"{len(rows)} repeated calibrations",), edges=edges)
 
 
 def plan_f5(result) -> Plan:
@@ -346,7 +373,7 @@ def plan_f5(result) -> Plan:
         n = int(r["n_pos"])
         label = f"{r['model']} · {r['cancer_type']} (n={n})"
         if n < n_min:
-            rows.append({"label": label, "kind": "refer_all", "n": n, "points": []})
+            rows.append({"label": label, "kind": "refer_all", "n": n, "points": [], **_REFER_ALL})
             continue
         _check_point(r, "derm_mr", "derm_low", "derm_high", label,
                      ref=("derm_referral", "derm_referral_low", "derm_referral_high"))
@@ -405,13 +432,14 @@ def plan_f8(result) -> Plan:
         label = f"{r['model']} (n={n})"
         if n < n_min:
             rows.append({"label": label, "kind": "refer_all", "n": n, "points": [],
-                         "text": "refer everyone (no comparison)"})
+                         "text": "refer everyone (no comparison)", **_REFER_ALL})
             continue
         _check_point(r, "diff", "low", "high", label)
         point = _point(r, r["model"], model_colour(r["model"]), "diff", "low", "high")
         rows.append({"label": label, "kind": "point", "n": n, "points": [point]})
+    contrast = _text_field(result, "contrast")  # required: the axis must say what is compared (V3)
     return Plan(**_common(result), width=DOUBLE_IN, height=_height(len(rows)),
-                panels=("difference in miss rate", "referral rate"), rows=rows)
+                panels=(f"difference in miss rate ({contrast})", "referral rate"), rows=rows)
 
 
 def plan_f9(result) -> Plan:
@@ -432,7 +460,7 @@ def plan_f10(result) -> Plan:
         n = int(r["n_pos"])
         label = f"{r['group']} (n={n})"
         if n < n_min:
-            rows.append({"label": label, "kind": "refer_all", "n": n, "points": []})
+            rows.append({"label": label, "kind": "refer_all", "n": n, "points": [], **_REFER_ALL})
             continue
         _check_point(r, "miss_rate", "low", "high", label)
         point = _point(r, r["group"], COLOURS["clinical"], "miss_rate", "low", "high")
@@ -472,16 +500,16 @@ def _draw_f3(plan: Plan, fig) -> None:
 
 def _draw_f4(plan: Plan, fig) -> None:
     ax_m, ax_r = fig.subplots(2, 1)
-    ax_m.hist([r["miss_rate"] for r in plan.rows], bins=30, color=COLOURS["derm"], edgecolor="white")
+    ax_m.hist([r["miss_rate"] for r in plan.rows], bins=plan.edges, color=COLOURS["derm"], edgecolor="white")
     promised_line(ax_m, vertical=True)
     percent_axis(ax_m, "x")
     ax_m.set_xlabel(plan.panels[0])
     ax_m.set_ylabel("calibrations")
-    ax_m.set_title(plan.notes[0], loc="left", fontsize=7)
     ax_r.hist([r["referral_rate"] for r in plan.rows], bins=30, color=COLOURS["clinical"], edgecolor="white")
     percent_axis(ax_r, "x")
     ax_r.set_xlabel(plan.panels[1])
     ax_r.set_ylabel("calibrations")
+    ax_r.set_title(plan.notes[0], loc="left", fontsize=7)  # the note sits on the lower panel, clear of the promise label
 
 
 def _draw_dots(plan: Plan, fig, *, promise: bool = False, zero_line: bool = False) -> None:
@@ -489,10 +517,15 @@ def _draw_dots(plan: Plan, fig, *, promise: bool = False, zero_line: bool = Fals
     ax_m, ax_r = fig.subplots(1, 2, sharey=True, gridspec_kw={"width_ratios": [2, 1]})
     n = len(plan.rows)
     ys = list(range(n))[::-1]
+    if promise:
+        promised_line(ax_m, vertical=True)  # drawn first, so every text box sits above it
+    box = {"facecolor": "white", "edgecolor": "none"}
     for y, row in zip(ys, plan.rows):
         if row["kind"] == "refer_all":
             ax_m.text(0.5, y, row.get("text", "refer everyone (no point drawn)"), transform=ax_m.get_yaxis_transform(),
-                      ha="center", va="center", fontsize=7, bbox={"facecolor": "white", "edgecolor": "none"})
+                      ha="center", va="center", fontsize=7, bbox=box, zorder=5)
+            ax_r.text(0.5, y, row["referral_text"], transform=ax_r.get_yaxis_transform(),
+                      ha="center", va="center", fontsize=7, bbox=box, zorder=5)
             continue
         k = len(row["points"])
         offsets = [(j - (k - 1) / 2) * 0.25 for j in range(k)]
@@ -513,8 +546,6 @@ def _draw_dots(plan: Plan, fig, *, promise: bool = False, zero_line: bool = Fals
     ax_r.set_xlabel(plan.panels[1])
     percent_axis(ax_m, "x")
     percent_axis(ax_r, "x")
-    if promise:
-        promised_line(ax_m, vertical=True)
     if zero_line:
         ax_m.axvline(0, color=COLOURS["grey"], lw=0.8)
 

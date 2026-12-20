@@ -50,6 +50,7 @@ class Plan:
     rows: list[dict] = field(default_factory=list)
     bars: list[tuple[str, float, str]] = field(default_factory=list)
     notes: tuple[str, ...] = ()
+    edges: list[float] = field(default_factory=list)  # F4 histogram bin edges
 
 
 def promised_label() -> str:
@@ -107,6 +108,7 @@ FOOTER_FONT = 6
 MAX_TITLE_LINES = 3
 MAX_FOOTER_LINES = 2
 STAMP_RESERVE_IN = 0.9  # width kept clear for the EXAMPLE stamp in the title's top line
+TITLE_GAP_IN = 0.05  # empty band kept between the title and the plot (V4)
 
 
 def _wrap(fig: plt.Figure, text: str, fontsize: float, max_px: float, max_lines: int, what: str) -> str:
@@ -150,11 +152,11 @@ def build(plan: Plan, draw: Callable) -> plt.Figure:
     footer = _wrap(fig, plan.population, FOOTER_FONT, fig.bbox.width * 0.96, MAX_FOOTER_LINES, "population")
     title_lines = title.count("\n") + 1
     footer_lines = footer.count("\n") + 1
-    fig.suptitle(title, fontsize=TITLE_FONT, x=0.02, ha="left", va="top")
+    fig.suptitle(title, fontsize=TITLE_FONT, x=0.02, y=0.995, ha="left", va="top")
     if plan.example:
         fig.text(0.98, 0.99, "EXAMPLE", ha="right", va="top", fontsize=9, fontweight="bold")
     fig.text(0.02, 0.01, footer, ha="left", va="bottom", fontsize=FOOTER_FONT)
-    top_in = title_lines * TITLE_FONT * 1.25 / 72 + 0.12
+    top_in = title_lines * TITLE_FONT * 1.25 / 72 + TITLE_GAP_IN
     bottom_in = footer_lines * FOOTER_FONT * 1.25 / 72 + 0.08
     _fit_inside(fig, (0, bottom_in / plan.height, 1, 1 - top_in / plan.height))
     return fig
@@ -168,7 +170,7 @@ def _fit_inside(fig: plt.Figure, rect: tuple[float, float, float, float]) -> Non
     width = fig.bbox.width
     left, bottom, right, top = rect
     for _ in range(6):
-        fig.tight_layout(rect=(left, bottom, right, top))
+        fig.tight_layout(rect=(left, bottom, right, top), w_pad=2.5)  # w_pad: room between side-by-side panels
         fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
         over_left = over_right = 0.0

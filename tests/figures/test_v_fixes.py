@@ -47,10 +47,22 @@ def _strings(fig):
     return [t.get_text() for t in _texts(fig)]
 
 
+def _on_view_texts(fig):
+    """Texts matplotlib actually draws: tick labels whose tick lies outside the axis view are left out."""
+    hidden = set()
+    for ax in fig.axes:
+        for axis, (lo, hi) in ((ax.xaxis, sorted(ax.get_xlim())), (ax.yaxis, sorted(ax.get_ylim()))):
+            for tick in axis.get_major_ticks():
+                if not lo - 1e-9 <= tick.get_loc() <= hi + 1e-9:
+                    hidden.add(id(tick.label1))
+                    hidden.add(id(tick.label2))
+    return [t for t in _texts(fig) if id(t) not in hidden]
+
+
 def _overlapping_pairs(fig):
     fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
-    boxes = [(t.get_text(), t.get_window_extent(renderer)) for t in _texts(fig)]
+    boxes = [(t.get_text(), t.get_window_extent(renderer)) for t in _on_view_texts(fig)]
     pairs = []
     for i in range(len(boxes)):
         for j in range(i + 1, len(boxes)):
