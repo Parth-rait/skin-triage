@@ -17,8 +17,8 @@
 *.safetensors
 *.npy
 *.npz
-data/
-raw/
+/data/
+/raw/
 **/ddi/**
 **/midas/**
 # allow figures for the paper only where explicitly added with -f after review
