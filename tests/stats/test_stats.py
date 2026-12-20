@@ -121,3 +121,19 @@ def test_tost_p_known_values():
     # same mixed sample: count(<=-0.01)=300 -> 301/1001; count(>=0.01)=700 -> 701/1001; the max is 701/1001
     mixed = np.concatenate([-np.ones(300), np.ones(700)])
     assert tost_p(mixed) == pytest.approx(701 / 1001)
+
+def test_h1_verdict_rejects_missing_inputs():
+    for bad in (float("nan"), None):
+        with pytest.raises(ValueError):
+            h1_verdict(bad, 0.01)
+        with pytest.raises(ValueError):
+            h1_verdict(0.001, bad)
+
+def test_h2_verdict_rejects_missing_p():
+    for bad in (float("nan"), None):
+        with pytest.raises(ValueError):
+            h2_verdict(bad, 0.01, 0.04)
+
+def test_standardise_rejects_mix_not_summing_to_one():
+    with pytest.raises(ValueError):
+        standardise(dict(MEL=.1, BCC=.2, SCC=.3), dict(MEL=.5, BCC=.3, SCC=.3))

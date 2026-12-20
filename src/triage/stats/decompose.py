@@ -24,6 +24,7 @@ def _check_mix(mix: dict, name: str) -> None:
 
 def standardise(mr_by_type: dict, mix: dict) -> float:
     _check_keys(mr_by_type, mix)
+    _check_mix(mix, "mix")
     return float(sum(mix[s] * mr_by_type[s] for s in mix))
 
 

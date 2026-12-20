@@ -65,7 +65,13 @@ def h2_p(p_mix: float, p_repair: float) -> float:
     return float(max(p_mix, p_repair))
 
 
+def _is_missing(x) -> bool:
+    return x is None or (isinstance(x, (float, np.floating)) and np.isnan(x))
+
+
 def h2_verdict(p_holm: float, mix_low: float, mix_high: float) -> str:
+    if _is_missing(p_holm):
+        raise ValueError("p_holm is missing (NaN or None)")
     if p_holm < 0.05:
         return "supported"
     if mix_high < 0:
@@ -76,6 +82,10 @@ def h2_verdict(p_holm: float, mix_low: float, mix_high: float) -> str:
 
 
 def h1_verdict(p_holm: float, paired_low: float) -> str:
+    if _is_missing(p_holm):
+        raise ValueError("p_holm is missing (NaN or None)")
+    if _is_missing(paired_low):
+        raise ValueError("paired_low is missing (NaN or None)")
     if p_holm < 0.05:
         return "breaks_camera" if paired_low > 0 else "breaks_cause_unclear"
     return "not_shown"
@@ -116,11 +126,17 @@ def bootstrap(calib, target, stat, cluster: str = "lesion_id", n_boot: int = 200
     Each round: resample calibration clusters (all rows of each drawn cluster); refit
     lam = fit(scores of resampled calibration rows with y == 1); resample target clusters;
     append stat(lam, target_resample). Uses np.random.default_rng(seed).
+
+    Callers MUST pass a lesion-level cluster column (lesion_id by default). Resampling rows
+    instead of lesions would understate the interval.
     """
     if fit is None:
-        from triage.guarantee.threshold import fit_threshold as fit  # lazy: Task 4 may not be merged yet
+        from triage.guarantee.threshold import fit_threshold as fit  # lazy import
     if n_boot < 1:
         raise ValueError("n_boot must be at least 1")
+    for name, df in (("calib", calib), ("target", target)):
+        if cluster not in df.columns:
+            raise ValueError(f"{name} is missing the cluster column {cluster!r}")
     c_groups = _cluster_index_groups(calib, cluster, "calib")
     t_groups = _cluster_index_groups(target, cluster, "target")
     rng = np.random.default_rng(seed)

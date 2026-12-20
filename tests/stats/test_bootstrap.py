@@ -47,25 +47,40 @@ def test_T6_12_duplicating_target_rows_leaves_width_unchanged():
     assert abs(w2 - w1) <= 0.05 * w1
 
 
-def row_level_bootstrap(target, n_boot, seed):
-    """Test-only negative control: resamples ROWS (not lesions) with a fixed threshold."""
-    rng = np.random.default_rng(seed)
-    out = np.empty(n_boot)
-    n = len(target)
-    for r in range(n_boot):
-        idx = rng.integers(0, n, size=n)
-        out[r] = miss_rate(0.5, target.iloc[idx].reset_index(drop=True))
-    return out
+def row_level_draw_rows(rng, groups):
+    """Test-only negative control: draws ROWS instead of clusters, with the same call shape."""
+    n = sum(len(g) for g in groups)
+    return rng.integers(0, n, size=n)
 
 
-def test_negative_control_row_resampling_would_fail_T6_12():
-    # Shows the T6.12 check has power: row-level resampling of the duplicated target
-    # narrows the interval by roughly 1/sqrt(2), far more than 5%.
-    _, target = make_frames()
+def test_negative_control_row_resampling_fails_T6_12(monkeypatch):
+    # The real bootstrap with the internal row-draw helper swapped for a row-level sampler.
+    # The T6.12 5% criterion must then FAIL, which shows the test has power.
+    import triage.stats.inference as inference
+    monkeypatch.setattr(inference, "_draw_rows", row_level_draw_rows)
+    calib, target = make_frames()
     target_dup = pd.concat([target, target], ignore_index=True)
-    w1 = width(row_level_bootstrap(target, 1000, seed=1))
-    w2 = width(row_level_bootstrap(target_dup, 1000, seed=1))
-    assert w2 < 0.95 * w1
+    b1 = bootstrap(calib, target, miss_rate, n_boot=1000, seed=1, fit=fit_helper)
+    b2 = bootstrap(calib, target_dup, miss_rate, n_boot=1000, seed=1, fit=fit_helper)
+    w1, w2 = width(b1), width(b2)
+    assert w1 > 0
+    assert not (abs(w2 - w1) <= 0.05 * w1), f"row-level sampler should break T6.12: w1={w1}, w2={w2}"
+
+
+def test_fit_none_uses_fit_threshold_from_task4():
+    from triage.guarantee.threshold import fit_threshold
+    calib, target = make_frames(n_calib=400, n_target=300)
+    default = bootstrap(calib, target, miss_rate, n_boot=100, seed=3)
+    explicit = bootstrap(calib, target, miss_rate, n_boot=100, seed=3, fit=fit_threshold)
+    assert np.array_equal(default, explicit)
+
+
+def test_missing_cluster_column_raises():
+    calib, target = make_frames()
+    with pytest.raises(ValueError):
+        bootstrap(calib, target.drop(columns=["lesion_id"]), miss_rate, n_boot=5, seed=0, fit=fit_helper)
+    with pytest.raises(ValueError):
+        bootstrap(calib.drop(columns=["lesion_id"]), target, miss_rate, n_boot=5, seed=0, fit=fit_helper)
 
 
 def test_threshold_refit_every_round():
