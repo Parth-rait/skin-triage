@@ -151,7 +151,14 @@ All 15 pairs are pixel-identical, as in the measurement (job 23262, `distance0`)
 | BCC | 152 | 152 | |
 | SCC | 37 | 37 | SCC ≥ 30 passes (D6 not triggered) |
 
-Counts use the duplicate cluster (ruling 4). The after-exclusion figures equal the measurement's pre-exclusion figures for the same split. That equality is observed. The split membership of the four excluded ISIC images was not listed, so the reason for the equality is not verified.
+Counts use the duplicate cluster (ruling 4). Job 23300 (`slurm/task9_span_check.sh`) explains the numbers exactly. Each stratum (subtype|confirmed) is cut by `round(0.70 n)` and `round(0.85 n)`, where n is its number of groups. In this build every ISIC group is one duplicate cluster of one subtype, so calibration clusters per stratum = `round(0.85 n) − round(0.70 n)`, and that formula equals the observed count in every stratum.
+
+- MEL|True: n = 1,673 confirmed MEL clusters (F2), so 1,422 − 1,171 = **251**.
+- BCC|True: n = 1,017, so 864 − 712 = **152**.
+- SCC|True: n = 246, so 209 − 172 = **37**.
+- With lesion-only groups (the plan's rule A, same exclusions) MEL|True has n = 1,675, so 1,424 − 1,172 = 252. Python's `round(1172.5)` is 1,172. That is the 252 of the measurement's rule A (job 23262). The duplicate-cluster rule gives 251 because it has 2 fewer MEL groups.
+
+So the 251 comes from the stratum size, not from the shuffle.
 
 ## H1: MILK10k confirmed cancers before and after verified matches
 
@@ -161,7 +168,7 @@ Counts use the duplicate cluster (ruling 4). The after-exclusion figures equal t
 | After verified matches, counted by lesion ID | 216 | 2,427 | 649 | 3,292 | 23282 |
 | After verified matches, counted by duplicate cluster (ruling 4) | 216 | 2,422 | 649 | 3,287 | 23282 |
 
-No lesion was removed by verified matches alone (the lesion-ID set is unchanged). Five BCC lesion pairs share a MILK10k cluster, so cluster counting gives 3,287. The cluster count is the one the target split uses.
+Verified matches to ISIC 2019 removed **0** MILK10k cancers beyond those already removed by lesion ID: the lesion-ID set is the same before and after (`removed_by_verified_matches_only_lesions` = 0). The cluster count is 5 lower than the lesion count (BCC 2,422 against 2,427). That is because 5 fewer BCC clusters than lesions exist among the remaining rows; the clusters were not listed.
 
 ## Other exclusions in the study flow (F1, `registry/splits/f1_study_flow.csv`)
 
@@ -178,8 +185,10 @@ No lesion was removed by verified matches alone (the lesion-ID set is unchanged)
 ## ISIC 2019 patients (ruling 6)
 
 - Patients: 369. With more than one lesion: 30 (matches the measurement).
-- Patients spanning two or more source splits: **11**. The measurement under lesion-only grouping (rule A, job 23262) gave 16.
-- **Difference (5) not yet explained with evidence.** The candidate causes are the 18 verified ISIC-to-ISIC lesion links, which now put two lesions of one patient in one group, and the 4 excluded contradictory images. Neither was tested separately. The leakage auditor should look at this.
+- Patients spanning two or more source splits (the build's groups, job 23300): **11**.
+- Under lesion-only groups with the same seed (job 23300): **16** without the contradictory exclusions (matches the measurement, job 23262) and **18** with them.
+- Patients with two lesions in one build group: **0** (job 23300). No verified link joins two lesions of one patient.
+- **Explanation.** The count is a property of the particular draw, not of a leak. The seed-0 shuffle runs over group labels, and a change in group sizes or labels changes which groups land in which split. Lesion-only groups give 16, lesion-only groups with the 4 contradictory ISIC images excluded give 18, and duplicate-cluster groups give 11. All three use the same seed and the same patients. The leak rule for ISIC is lesion and cluster, not patient (ruling 6), so the span is reported and not used as a gate.
 - The leak check exempts ISIC patients only. Lesion and duplicate-cluster leaks still raise for ISIC (tests in `tests/data/test_splits.py`).
 
 ## Build outputs and checks
@@ -189,5 +198,6 @@ No lesion was removed by verified matches alone (the lesion-ID set is unchanged)
 | Source split (ISIC 2019) | train 17,570; calib 3,943; test 3,811 (total 25,324; 7 ISIC images excluded: 1 atypical, 2 collision, 4 contradictory) |
 | Target draw 0 | MILK10k pool 4,330, test 4,372, unsplit 1,718 (shares a duplicate cluster with ISIC 2019); PAD-UFES-20 pool 1,115, test 1,157 |
 | Leak check | passed for the source split and for all 200 target draws of MILK10k and PAD-UFES-20 (job 23282 and 23283) |
-| T9.6 (decision 01) | Build A (job 23282, `…/derived/task9-build-A/`) and build B (job 23283, `…/derived/task9-build-B/`) give identical sha256 for all six files and `build_report.json` (`SHA256SUMS` in `registry/splits/SHA256SUMS.txt`) |
+| T9.6 (decision 01) | Final builds: A (job 23296, `…/derived/task9-build-A-r2/`) and B (job 23297, `…/derived/task9-build-B-r2/`) give identical sha256 for all seven files (`registry/splits/SHA256SUMS.txt`). The four split files and the two count tables are byte-identical to the earlier builds (jobs 23282 and 23283). Only `build_report.json` changed, to add the SSIM sweep |
+| SSIM sweep (in `build_report.json`, job 23296) | Cross-lesion pairs 2,084; passing SSIM at 0.90 / 0.93 / 0.95 / 0.96: 55 / 43 / 40 / 39; median 0.7422; 95th percentile 0.8697 |
 | Seed | 0 (`configs/study.yaml` `seeds[0]`) |

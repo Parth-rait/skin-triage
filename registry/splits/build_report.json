@@ -25,6 +25,17 @@
   "clusters_with_more_than_one_image": 9924
  },
  "evidence": {
+  "cross_lesion_sweep": {
+   "cross_lesion_pairs": 2084,
+   "median": 0.7422064434404446,
+   "p95": 0.8696666703212879,
+   "pass": {
+    "0.9": 55,
+    "0.93": 43,
+    "0.95": 40,
+    "0.96": 39
+   }
+  },
   "file_sha256": "bb229ae4ee8d6f9822d2f04ba858118ad592b6ead54dcc648793f18a5af725e5",
   "rows": 2637,
   "verified": {
