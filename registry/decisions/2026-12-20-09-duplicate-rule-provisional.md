@@ -37,6 +37,7 @@ Jobs 23243 (hashes), 23247 (evidence), 23249 (failed build), 23250 and 23253 (di
 5. **Unit of grouping stays as the plan says:** ISIC 2019 by lesion (now the duplicate cluster), PAD-UFES-20 by patient (decision 07), MILK10k and MIDAS by lesion, Fitzpatrick17k by duplicate cluster.
 6. **ISIC patients:** only 369 ISIC patients are identified, and 30 of them have more than one lesion. Under lesion grouping, 16 of those span two or more splits.
    - The plan's unit for ISIC is the lesion, so the leak check does not raise for an ISIC patient. It **reports the count** in the build report and in `counts.md`.
+   - (Update, review-09: the final build has **11** spanning patients, not 16. The count depends on the draw and the duplicate links. The build report gives the current figure.)
    - For every other dataset, a patient in two splits still raises `LeakageError`.
 7. **Across datasets:** a target lesion whose cluster contains any ISIC 2019 image leaves the target test, as before. The build must report the H1 cancer count (MEL, BCC, SCC) both before and after verified matches are removed; T9.2 fixes only the count before (3,292).
 

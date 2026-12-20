@@ -41,3 +41,6 @@ Each entry is a breach of the project's operating rules that an agent disclosed 
 - **What happened:** plan Task 7 names "data reviewer" for R7. Plan Task 1 defines that person as one of the two named reviewers (D8). The orchestrator treated an agent review as enough and set Task 7 to DONE.
 - **Correction:** Task 7 is now AGENT_APPROVED until the human data reviewer signs R7. The code and data cards do not change.
 - The same human sign-off applies to R9 (Task 9) and R10 (Task 10).
+
+## 2026-12-20/21: R9 auditor ran `python3 -c 1` twice on the login node; the R10 reviewer used `df` and a `sed | grep` pipe there
+- **Impact:** none on any result. The orchestrator's own arbitration script (job 23350 and the failed 23351) had two bugs. Both were fixed and are disclosed in review-09.
