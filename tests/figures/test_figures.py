@@ -5,6 +5,7 @@ import copy
 import math
 
 import matplotlib
+import matplotlib.pyplot as plt
 import pandas as pd
 import pytest
 
@@ -31,6 +32,7 @@ PLANS = {
     "f8": plots.plan_f8,
     "f9": plots.plan_f9,
     "f10": plots.plan_f10,
+    "f11": plots.plan_f11,
 }
 
 
@@ -161,6 +163,8 @@ def _nan_low(example, col="low"):
         (plots.f5, plots.EXAMPLE_F5, "derm_low"),
         (plots.f10, plots.EXAMPLE_F10, "high"),
         (plots.f6, plots.EXAMPLE_F6, "observed_low"),
+        (plots.f7, plots.EXAMPLE_F7, "miss_low"),
+        (plots.f8, plots.EXAMPLE_F8, "low"),
     ],
 )
 def test_T14_4_missing_interval_raises_no_bare_point(fn, example, col, tmp_path):
@@ -201,6 +205,25 @@ def test_T14_5_example_flag_set_on_plan(name):
     assert PLANS[name](FIGS[name][1]).example is True
 
 
+@pytest.mark.parametrize("name", sorted(PLANS))
+def test_T14_5_example_stamp_is_visible_on_the_figure(name):
+    fig = style.build(PLANS[name](FIGS[name][1]), getattr(plots, f"_draw_{name}"))
+    try:
+        assert "EXAMPLE" in [t.get_text() for t in fig.texts]
+    finally:
+        plt.close(fig)
+
+
+def test_T14_5_real_figure_has_no_visible_stamp():
+    real = copy.deepcopy(plots.EXAMPLE_F3)
+    real["example"] = False
+    fig = style.build(plots.plan_f3(real), plots._draw_f3)
+    try:
+        assert "EXAMPLE" not in [t.get_text() for t in fig.texts]
+    finally:
+        plt.close(fig)
+
+
 def test_T14_5_real_result_is_never_stamped(tmp_path):
     real = copy.deepcopy(plots.EXAMPLE_F3)
     real["example"] = False
@@ -230,6 +253,24 @@ def test_T14_6_f12_guard_refuses_ddi_midas_and_unknown(dataset):
 @pytest.mark.parametrize("dataset", ["ISIC", "isic", "MILK10k"])
 def test_T14_6_f12_guard_allows_isic_and_milk10k(dataset):
     plots.f12_guard(dataset)
+
+
+@pytest.mark.parametrize(
+    "fn, example, col",
+    [
+        (plots.f3, plots.EXAMPLE_F3, "referral_rate"),
+        (plots.f5, plots.EXAMPLE_F5, "derm_referral"),
+        (plots.f5, plots.EXAMPLE_F5, "clin_referral"),
+        (plots.f6, plots.EXAMPLE_F6, "referral_rate"),
+        (plots.f7, plots.EXAMPLE_F7, "referral_rate"),
+        (plots.f8, plots.EXAMPLE_F8, "referral_rate"),
+        (plots.f9, plots.EXAMPLE_F9, "referral_rate"),
+        (plots.f10, plots.EXAMPLE_F10, "referral_rate"),
+    ],
+)
+def test_T14_4_missing_referral_rate_raises(fn, example, col, tmp_path):
+    with pytest.raises(ValueError):
+        fn(_nan_low(example, col), tmp_path / "bad")
 
 
 # Referral rate beside every miss rate -------------------------------------------------------

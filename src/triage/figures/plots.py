@@ -65,9 +65,10 @@ def _df(rows: list[dict], example: bool) -> pd.DataFrame:
     return frame
 
 
+_F4_RNG = np.random.default_rng(0)  # invented draws for the example only
 EXAMPLE_F4 = _df(
-    [{"miss_rate": 0.05 + 0.01 * ((i * 37) % 11 - 5) / 5, "referral_rate": 0.40 + 0.01 * ((i * 17) % 9 - 4) / 4}
-     for i in range(200)],
+    [{"miss_rate": float(m) / 100, "referral_rate": float(r)}
+     for m, r in zip(_F4_RNG.binomial(200, 0.05, size=200), _F4_RNG.normal(0.40, 0.02, size=200))],
     True,
 )
 
@@ -186,12 +187,15 @@ def _is_number(x) -> bool:
         return False
 
 
-def _check_point(record: dict, est: str, low: str, high: str, label: str) -> None:
+def _check_point(record: dict, est: str, low: str, high: str, label: str, ref: str | None = "referral_rate") -> None:
+    """A drawn point needs its interval and, beside a miss rate, a referral rate. Otherwise it raises."""
     for col in (est, low, high):
         if not _is_number(record.get(col)):
             raise ValueError(
                 f"{label}: {col} is missing or NaN. Every point needs its interval, and a bare point is never drawn."
             )
+    if ref is not None and not _is_number(record.get(ref)):
+        raise ValueError(f"{label}: {ref} is missing or NaN. The referral rate is always shown beside the miss rate.")
 
 
 def _height(n_rows: int) -> float:
@@ -214,6 +218,8 @@ def waterfall_bars(result: dict) -> list[tuple[str, float, str]]:
     for k in ("observed_low", "observed_high"):
         if not _is_number(result[k]):
             raise ValueError(f"F6: {k} is missing or NaN. The observed miss rate needs its interval.")
+    if not _is_number(result["referral_rate"]):
+        raise ValueError("F6: referral_rate is missing or NaN. The referral rate is always shown beside the miss rate.")
     observed = beta + excess
     return [
         (promised_label(), beta, "total"),
@@ -250,8 +256,8 @@ def plan_f5(result) -> Plan:
     n_min = load_study().n_min
 
     def points(r: dict, label: str) -> list[dict]:
-        _check_point(r, "derm_mr", "derm_low", "derm_high", label)
-        _check_point(r, "clin_mr", "clin_low", "clin_high", label)
+        _check_point(r, "derm_mr", "derm_low", "derm_high", label, ref="derm_referral")
+        _check_point(r, "clin_mr", "clin_low", "clin_high", label, ref="clin_referral")
         return [
             {"name": "dermoscopy", "colour": COLOURS["derm"], "estimate": r["derm_mr"], "low": r["derm_low"],
              "high": r["derm_high"], "referral": r["derm_referral"]},
@@ -342,7 +348,7 @@ def plan_f11(result) -> Plan:
     df = _table(result, ["dataset", "predicted", "observed", "low", "high", "n"])
     rows = df.to_dict("records")
     for r in rows:
-        _check_point(r, "observed", "low", "high", f"{r['dataset']} at {r['predicted']}")
+        _check_point(r, "observed", "low", "high", f"{r['dataset']} at {r['predicted']}", ref=None)
     datasets = tuple(dict.fromkeys(df["dataset"]))
     return Plan(TITLES["F11"], example_flag(result), DOUBLE_IN, 3.0, datasets, rows=rows)
 
@@ -411,7 +417,14 @@ def _draw_dots(plan: Plan, fig, *, promise: bool = False, zero_line: bool = Fals
 
 
 def _draw_f5(plan: Plan, fig) -> None:
+    from matplotlib.lines import Line2D
+
     _draw_dots(plan, fig, promise=True)
+    handles = [
+        Line2D([], [], marker="o", ls="", color=COLOURS["derm"], label="dermoscopy"),
+        Line2D([], [], marker="o", ls="", color=COLOURS["clinical"], label="clinical"),
+    ]
+    fig.legend(handles=handles, loc="upper right", ncol=2, frameon=False, bbox_to_anchor=(0.99, 0.94))
 
 
 def _draw_f8(plan: Plan, fig) -> None:
@@ -425,21 +438,24 @@ def _draw_f10(plan: Plan, fig) -> None:
 def _draw_f6(plan: Plan, fig) -> None:
     ax = fig.subplots(1, 1)
     cum = 0.0
+    row = plan.rows[0]
     for i, (label, value, kind) in enumerate(plan.bars):
         if kind == "total":
             bottom, height, colour = 0.0, value, COLOURS["grey"]
             cum = value
             text = f"{value:.1%}"
+            # The label sits above the higher of the bar top and the interval, so the error bar never covers it.
+            top = max(value, row["observed_high"]) if i == len(plan.bars) - 1 else value
         else:
             bottom = cum if value >= 0 else cum + value
             height = abs(value)
             colour = COLOURS["pos"] if value > 0 else COLOURS["neg"]
             cum += value
             text = f"{value * 100:+.1f} pt"
+            top = bottom + height
         ax.bar(i, height, bottom=bottom, color=colour, width=0.6)
-        ax.text(i, bottom + height + 0.002, text, ha="center", va="bottom", fontsize=7)
+        ax.text(i, top + 0.002, text, ha="center", va="bottom", fontsize=7)
     observed = plan.bars[-1][1]
-    row = plan.rows[0]
     ax.errorbar(len(plan.bars) - 1, observed,
                 yerr=[[observed - row["observed_low"]], [row["observed_high"] - observed]],
                 fmt="none", ecolor=COLOURS["text"], capsize=3, lw=1)
@@ -481,8 +497,8 @@ def _draw_f9(plan: Plan, fig) -> None:
     ax_r.plot(k, [r["referral_rate"] for r in plan.rows], "-o", color=COLOURS["clinical"], ms=3, lw=1)
     for ax in (ax_m, ax_r):
         ax.axvline(n_min, color=COLOURS["grey"], ls=":", lw=0.8)
-    ax_m.text(n_min, 0.98, f"n_min = {n_min}", transform=ax_m.get_xaxis_transform(), ha="left", va="top",
-              fontsize=7, bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.5})
+    ax_m.text(n_min, 1.02, f"n_min = {n_min}", transform=ax_m.get_xaxis_transform(), ha="left", va="bottom",
+              fontsize=7, clip_on=False)
     percent_axis(ax_m)
     percent_axis(ax_r)
     ax_m.set_ylabel(plan.panels[0])
