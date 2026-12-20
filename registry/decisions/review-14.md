@@ -57,3 +57,20 @@
   - the F6 waterfall arithmetic reads correctly (5.0 → −0.4 → +1.2 → +2.1 → 7.9);
   - the EXAMPLE stamp and population footer are on every figure.
 - Still needed after these fixes: the agent re-review, then the **human printed-size look**.
+
+## Cycle 2 (29ecbf8): visual fixes V1–V4
+- **Implementer:**
+  - Red job 23255: 28 failed, 6 passed.
+  - Jobs 23257 and 23258 failed; both fixed.
+  - Final job **23261**: figures 312 passed; make test 621 passed; check_tracked 115 files; COMPLETED 0:0.
+- **Disclosed extras:**
+  - F8's refer-everyone rows also show 100% referral.
+  - F5 and F10 have a wider gap between their two panels.
+  - The overlap test ignores tick labels that matplotlib does not draw.
+- **Orchestrator visual check** of the EXAMPLE PNGs for F4, F5, F8 and F10 (job 23261):
+  - V1: the F4 note no longer collides with the promise label, and the bins are even.
+  - V2: "100% (refer everyone)" appears in the referral panel, and the F5 text is clear of the promise line.
+  - V3: the F8 axis now reads "difference in miss rate (clinical − dermoscopy)".
+  - V4: the empty band is reduced.
+  - All four are resolved.
+- **Next:** an agent R14 re-review of 29ecbf8, which should also judge the overlap-test refinement, then merge. **The human printed-size look is still NOT DONE.**
