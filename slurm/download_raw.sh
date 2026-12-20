@@ -90,6 +90,7 @@ fetch_one() {  # rel url size
   local sha
   sha=$(sha256sum "${part}" | cut -d' ' -f1)
   mv -n "${part}" "${dest}" || { log "ERROR could not move ${rel} into place"; FAILED=1; return 1; }
+  echo "${sha}  ${rel}" >> "${RAW_ROOT}/SHA256SUMS.txt"
   log "OK ${rel} sha256 ${sha}"
 }
 

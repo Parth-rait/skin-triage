@@ -351,7 +351,8 @@ def image_id_from_member(member: str) -> str:
     """ISIC id of a zip member. A `_downsampled` copy maps to the same id as the original image.
 
     The ISIC 2019 training zip holds 2,074 images as `ISIC_xxxxxxx_downsampled.jpg`. Their base ids are
-    the ids in the challenge ground truth and in collection 65, so the copy is the same image, resized.
+    the ids in the challenge ground truth and in collection 65. The copies are 1024x768 where the API
+    records 1504x1129 (same aspect ratio); pixel content was not compared.
     """
     stem = Path(member).stem
     if stem.endswith(_DOWNSAMPLED_SUFFIX):
