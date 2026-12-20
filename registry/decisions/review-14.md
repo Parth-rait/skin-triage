@@ -123,3 +123,5 @@ After the fix, the same reviewer checks these items only, then merge. **The huma
 3. **Low:** two expected warnings in one test. Goes to part B.
 
 **Part A is merged.** Task 14 stays open for part B (`explain.py`, F12, F13, F1, F2, the ISIC versions and `make figures`) and for the **human printed-size look, NOT DONE**.
+
+**Post-merge regression** on main at fe0a558: job 23331, COMPLETED 0:0, cn02. make test 683 passed, 123 tracked files clean; make test-slow 5 passed; make test-real 5 passed. Logs: `~/skin-triage-run/main/logs/regress-fe0a558-23331*`.
