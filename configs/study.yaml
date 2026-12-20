@@ -1,0 +1,7 @@
+# Study settings (plan.md 6.1). Changing any value needs a dated decision in registry/decisions/.
+beta: 0.05      # miss-rate tolerance
+delta: 0.10     # confidence failure probability
+n_min: 45       # fewest calibration cancers per group
+seeds: [0, 1, 2, 3, 4]
+n_draws: 200    # repeated random splits
+split: [0.70, 0.15, 0.15]  # train, calibration, test, by lesion

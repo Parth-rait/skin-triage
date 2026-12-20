@@ -1,0 +1,9 @@
+# Pins for ~/envs/triage on Plaksha. Used with `pip install -c env/constraints.txt`.
+#
+# The cluster's PyTorch (module python, /opt/ohpc) is authoritative. These lines make
+# pip fail rather than replace it. Evidence for torchvision is in
+# registry/decisions/cluster.md, section "## Task 3 smoke test".
+torch==2.13.0+cu130
+numpy==2.5.1
+# torchvision 0.28.0+cu130 Requires-Dist: torch (==2.13.0) (checked from the cu130 wheel METADATA).
+torchvision==0.28.0+cu130
