@@ -92,8 +92,8 @@ EXAMPLE_F6 = {
     "appearance": 0.021,
     "source_slack": -0.004,
     "excess": 0.029,
-    "observed_low": 0.020,
-    "observed_high": 0.040,
+    "observed_low": 0.065,
+    "observed_high": 0.095,
     "referral_rate": 0.55,
 }
 

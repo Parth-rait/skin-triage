@@ -167,10 +167,10 @@ def test_T14_4_missing_interval_raises_no_bare_point(fn, example, col, tmp_path)
     # Choose a row that is a real point (not refer-everyone) for the group figures.
     target = _nan_low(example, col)
     if fn is plots.f10:
-        target = copy.deepcopy(plots.EXAMPLE_F10)
-        target["rows"] = [dict(r) for r in target["rows"]]
-        idx = next(i for i, r in enumerate(target["rows"]) if r["n_pos"] >= load_study().n_min)
-        target["rows"][idx][col] = math.nan
+        target = plots.EXAMPLE_F10.copy()
+        target.attrs = dict(plots.EXAMPLE_F10.attrs)
+        n_min = load_study().n_min
+        target.loc[target.index[target["n_pos"] >= n_min][0], col] = math.nan
     if fn is plots.f5:
         target = example.copy()
         target.attrs = dict(example.attrs)
