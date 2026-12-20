@@ -261,18 +261,18 @@ def assert_no_leakage(splits: pd.DataFrame) -> None:
         raise ValueError(f"assert_no_leakage: missing columns {missing}")
     df = splits
     ddi = df[df["dataset"] == DDI]
-    outside = ddi[ddi["split"].map(lambda s: _missing(s) or s != "test")]
+    outside = ddi[ddi["split"].map(lambda s: _missing(s) or s != "test").astype(bool)]
     if len(outside):
         raise LeakageError(f"DDI outside test in {len(outside)} rows (DDI is test only)")
 
-    assigned = df[df["split"].map(lambda s: not _missing(s))].copy()
+    assigned = df[df["split"].map(lambda s: not _missing(s)).astype(bool)].copy()
     side = np.where(assigned["dataset"] == SOURCE_DATASET, "source", "target")
     assigned["sid"] = [f"{a}:{b}" for a, b in zip(side, assigned["split"], strict=True)]
 
     checks = [("lesion_id", "lesion", assigned), ("group", "duplicate cluster", assigned)]
     checks.append(("patient_id", "patient", assigned[assigned["dataset"] != SOURCE_DATASET]))
     for column, label, frame in checks:
-        present = frame[frame[column].map(lambda v: not _missing(v))]
+        present = frame[frame[column].map(lambda v: not _missing(v)).astype(bool)]
         spread = present.groupby(column)["sid"].nunique()
         bad = spread[spread > 1]
         if len(bad):
@@ -287,8 +287,8 @@ def assert_no_leakage(splits: pd.DataFrame) -> None:
 
 def isic_patient_span(splits: pd.DataFrame) -> dict:
     """ISIC 2019 patients (decision 09, ruling 6): how many span two or more splits. Counts only."""
-    isic = splits[(splits["dataset"] == SOURCE_DATASET) & splits["split"].map(lambda s: not _missing(s))]
-    isic = isic[isic["patient_id"].map(lambda v: not _missing(v))]
+    isic = splits[(splits["dataset"] == SOURCE_DATASET) & splits["split"].map(lambda s: not _missing(s)).astype(bool)]
+    isic = isic[isic["patient_id"].map(lambda v: not _missing(v)).astype(bool)]
     if isic.empty:
         return {"isic_patients": 0, "isic_patients_spanning_splits": 0,
                 "isic_patients_with_more_than_one_lesion": 0}

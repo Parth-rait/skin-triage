@@ -274,7 +274,7 @@ def _check_evidence(work: pd.DataFrame, evidence: pd.DataFrame, threshold: int) 
         raise ValueError(f"find_duplicates: evidence missing columns {missing}")
     ev = _canonical_pairs(evidence[list(EVIDENCE_COLUMNS)].reset_index(drop=True))
     if len(ev):
-        if ev["ssim"].map(lambda v: not np.isfinite(v)).any():
+        if (~np.isfinite(ev["ssim"].to_numpy(dtype=float))).any():
             raise ValueError("find_duplicates: evidence has a non-finite SSIM")
         if ev.duplicated(["dataset_a", "image_id_a", "dataset_b", "image_id_b"]).any():
             raise ValueError("find_duplicates: evidence has the same pair twice")
@@ -362,7 +362,7 @@ def find_duplicates(df: pd.DataFrame, evidence: pd.DataFrame, threshold: int = H
         row = too_big.iloc[0]
         raise ValueError(
             f"find_duplicates: verified links alone join {int(row['lesions'])} archive lesions into one "
-            f"cluster (limit {MAX_LESIONS_PER_CLUSTER}), e.g. {row['dataset']}/{row['image_id']}; "
+            f"cluster, more than {MAX_LESIONS_PER_CLUSTER} allowed, e.g. {row['dataset']}/{row['image_id']}; "
             "the build stops rather than chain them silently (decision 09 ruling 2)"
         )
 
