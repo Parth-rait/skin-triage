@@ -10,7 +10,7 @@ Read `plan.md` before doing anything. Order of authority: law, licences and data
 
 ## Compute: Plaksha only (decision 2026-12-20-01)
 - **All Python, tests, data work and model work run on the Plaksha cluster through the `plaksha-hpc` MCP tools.** Never run Python, pytest or pip on the Mac. Never use direct ssh or scp, Docker or another cloud.
-- The Mac is for editing files, reading small text files and git.
+- The Mac is for editing files (with the Edit/Write tools or sed), reading small text files, and git. **Never run `python` or `python3` on the Mac, not even for text edits.**
 - **Never use the MCP default `preset="rtx24"`.** No node offers that slice. Pass a full `script` with explicit `#SBATCH` lines (see `registry/decisions/cluster.md`):
   - GPU: `--account=general --partition=rtx --gres=gpu:2g.48gb:1`
   - CPU: `--account=general --partition=rtx`, no `--gres`
