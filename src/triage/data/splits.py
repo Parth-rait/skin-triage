@@ -18,6 +18,7 @@ group that spans ISIC 2019 and a target dataset, and any DDI row not in `test`.
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -196,3 +197,235 @@ def canonical_csv(df: pd.DataFrame) -> bytes:
     buf = io.StringIO()
     out.to_csv(buf, index=False, lineterminator="\n", na_rep="")
     return buf.getvalue().encode("utf-8")
+
+
+# ---- study flow, cancer mix and the cluster build -------------------------------------------
+
+N_DRAWS = 200
+TARGET_BUILD = ("milk10k", "padufes20")
+CANCERS = ("MEL", "BCC", "SCC")
+
+
+def _load_isic_api(raw_root: Path, collection: str) -> pd.DataFrame:
+    """ISIC Archive API pages for one collection (the diagnosis source, Task 7). One row per image."""
+    import json
+
+    rows = []
+    for page in sorted((raw_root / "isic_api" / f"collection_{collection}").glob("page_*.json")):
+        for item in json.loads(page.read_text(encoding="utf-8"))["results"]:
+            clin = item["metadata"].get("clinical", {})
+            rows.append({
+                "isic_id": item["isic_id"],
+                "image_type": item["metadata"].get("acquisition", {}).get("image_type"),
+                "lesion_id": clin.get("lesion_id"),
+                "patient_id": clin.get("patient_id"),
+                "diagnosis_1": clin.get("diagnosis_1"),
+                "diagnosis_2": clin.get("diagnosis_2"),
+                "diagnosis_3": clin.get("diagnosis_3"),
+                "diagnosis_confirm_type": clin.get("diagnosis_confirm_type"),
+            })
+    return pd.DataFrame(rows)
+
+
+def load_labelled(raw_root: Path) -> pd.DataFrame:
+    """Harmonised rows (Task 8) for ISIC 2019, MILK10k training and PAD-UFES-20."""
+    import zipfile
+
+    from triage.data.labels import harmonise
+
+    isic = harmonise("isic2019", _load_isic_api(raw_root, "65"))
+    truth = _load_isic_api(raw_root, "425").drop(columns=["image_type"])
+    meta = pd.read_csv(raw_root / "milk10k" / "MILK10k_Training_Metadata.csv", dtype=str)
+    meta = meta[["isic_id", "image_type", "skin_tone_class"]]
+    joined = truth.merge(meta, on="isic_id", how="inner", validate="one_to_one")
+    if len(joined) != 10480:
+        raise ValueError(f"expected 10,480 MILK10k training images, got {len(joined)}")
+    milk = harmonise("milk10k", joined.drop(columns=["patient_id"]))
+    with zipfile.ZipFile(raw_root / "padufes20" / "zr7vgbcyr2-1.zip") as archive:
+        with archive.open("metadata.csv") as handle:
+            pad_raw = pd.read_csv(handle, dtype=str, keep_default_na=False)
+    pad = harmonise("padufes20", pad_raw)
+    return pd.concat([isic, milk, pad], ignore_index=True)
+
+
+def load_all(raw_root: Path, hashes_csv: Path) -> pd.DataFrame:
+    """Labelled rows joined to their pHash, plus the unlabelled MILK10k test images (hash only)."""
+    from triage.data.dedupe import read_hash_table
+
+    labelled = load_labelled(raw_root)
+    hashes = read_hash_table(hashes_csv)
+    lab_keys = labelled[["dataset", "image_id"]]
+    hashed_labelled = hashes.merge(lab_keys, on=["dataset", "image_id"], how="inner")
+    if len(hashed_labelled) != len(labelled):
+        raise ValueError(f"hash table misses {len(labelled) - len(hashed_labelled)} labelled rows")
+    joined = labelled.merge(hashes[["dataset", "image_id", "phash"]], on=["dataset", "image_id"],
+                            how="left", validate="one_to_one")
+    if joined["phash"].isna().any():
+        raise ValueError("a labelled row has no pHash")
+    unlabelled = hashes[(hashes["archive"] == "test") & (hashes["dataset"] == "milk10k")]
+    extra = unlabelled[["dataset", "image_id", "phash"]].copy()
+    extra["usable_for"] = "unlabelled"
+    return pd.concat([joined, extra], ignore_index=True)
+
+
+def study_flow(df: pd.DataFrame) -> pd.DataFrame:
+    """F1: who is in the study, with every exclusion. Counts only; no identifiers."""
+    rows = []
+    for dataset, sub in df.groupby("dataset", sort=True):
+        def add(step: str, part: pd.DataFrame) -> None:
+            rows.append({"dataset": dataset, "step": step, "images": len(part),
+                         "lesions": int(part["lesion_id"].nunique())})
+
+        add("rows hashed (all images in the archive)", sub)
+        for reason, part in sub[sub["usable_for"] == "excluded"].groupby("exclude_reason", dropna=False):
+            add(f"excluded: {reason}", part)
+        add("usable: all (cancers and non-cancers)", sub[sub["usable_for"] == "all"])
+        add("usable: train only (actinic keratosis)", sub[sub["usable_for"] == "train_only"])
+        add("unlabelled, no split (test images without labels)", sub[sub["usable_for"] == "unlabelled"])
+        usable = sub[sub["usable_for"].isin(USABLE)]
+        for name in ("train", "calib", "test"):
+            if dataset == SOURCE_DATASET:
+                add(f"source split: {name}", usable[usable["split_source"] == name])
+        for name in ("pool", "test"):
+            if dataset != SOURCE_DATASET:
+                add(f"target draw 0: {name}", usable[usable["split_target0"] == name])
+        if dataset != SOURCE_DATASET:
+            shared = usable[usable["split_target0"].isna() & usable["shared_with_isic"]]
+            add("unsplit: group shares a duplicate cluster with ISIC 2019", shared)
+    return pd.DataFrame(rows)
+
+
+def cancer_mix(df: pd.DataFrame) -> pd.DataFrame:
+    """F2: cancer mix by dataset, confirmed or not (usable rows only). Counts only."""
+    usable = df[df["usable_for"].isin(USABLE)]
+    rows = []
+    for (dataset, subtype), sub in usable.groupby(["dataset", "subtype"], sort=True):
+        rows.append({
+            "dataset": dataset, "subtype": subtype,
+            "images": len(sub),
+            "lesions": int(sub["lesion_id"].nunique()),
+            "confirmed_lesions": int(sub[sub["confirmed"].astype(bool)]["lesion_id"].nunique()),
+        })
+    return pd.DataFrame(rows)
+
+
+def calibration_counts(df: pd.DataFrame, source: pd.Series) -> dict[str, int]:
+    """Confirmed lesions per cancer type in the ISIC calibration split (the D6 gate counts)."""
+    calib = df[(source == "calib") & df["confirmed"].astype(bool) & df["subtype"].isin(CANCERS)]
+    return {c: int(calib[calib["subtype"] == c]["lesion_id"].nunique()) for c in CANCERS}
+
+
+def _draw_lines(df: pd.DataFrame, dataset: str, draw_split) -> list[str]:
+    lines = []
+    for d in range(N_DRAWS):
+        split = draw_split(d)
+        sub = df.assign(split=split)
+        sub = sub[(sub["dataset"] == dataset) & sub["split"].notna()]
+        digest = sha256_bytes(canonical_csv(sub))
+        lines.append(f"{digest}  {dataset}/draw_{d:03d}")
+    return lines
+
+
+def sha256_bytes(data: bytes) -> str:
+    import hashlib
+
+    return hashlib.sha256(data).hexdigest()
+
+
+def build(raw_root: Path, hashes_csv: Path, out_dir: Path, seed: int) -> dict:
+    """Build every split file, count table and draw hash into out_dir. Returns the report dictionary."""
+    import json
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    raw = load_all(raw_root, hashes_csv)
+    df = assign_groups(raw)
+
+    isic_rows = df[df["dataset"] == SOURCE_DATASET]
+    source = make_source_split(isic_rows, seed).reindex(df.index)
+    isic_groups = set(df.loc[df["dataset"] == SOURCE_DATASET, "group"])
+    target0 = make_target_split(df, 0)
+    df = df.assign(split_source=source, split_target0=target0,
+                   shared_with_isic=df["group"].isin(isic_groups))
+    combined0 = df.assign(split=source.where(df["dataset"] == SOURCE_DATASET, target0))
+    assert_no_leakage(combined0)
+
+    report: dict = {"seed": seed, "rows": int(len(df)), "groups": int(df["group"].nunique())}
+    cluster_sizes = df.groupby("cluster_id").size()
+    multi = df[df["cluster_id"].isin(cluster_sizes[cluster_sizes > 1].index)]
+    report["duplicate_clusters"] = {
+        "clusters_with_more_than_one_image": int((cluster_sizes > 1).sum()),
+        "largest_cluster": int(cluster_sizes.max()),
+        "images_in_multi_image_clusters_by_dataset": multi.groupby("dataset").size().to_dict(),
+        "clusters_spanning_datasets": int(multi.groupby("cluster_id")["dataset"].nunique().gt(1).sum()),
+    }
+    group_sizes = df.groupby("group").size()
+    report["groups"] = {"largest": int(group_sizes.max()),
+                        "size_histogram": {int(k): int(v) for k, v in group_sizes.value_counts().sort_index().items()}}
+    isic_usable = isic_rows[isic_rows["usable_for"].isin(USABLE)]
+    lesions_per_group = isic_usable.groupby("group")["lesion_id"].nunique()
+    report["isic_groups_with_more_than_one_lesion"] = int((lesions_per_group > 1).sum())
+    report["source_split_counts"] = {k: int(v) for k, v in source.value_counts().items()}
+    report["calibration_confirmed_lesions"] = calibration_counts(df, source)
+    report["gate_scc_at_least_30"] = report["calibration_confirmed_lesions"]["SCC"] >= 30
+
+    written: dict[str, str] = {}
+
+    def write(name: str, data: bytes) -> None:
+        path = out_dir / name
+        tmp = out_dir / (name + ".part")
+        tmp.write_bytes(data)
+        tmp.replace(path)
+        written[name] = sha256_bytes(data)
+
+    isic_out = df.assign(split=source)[df["dataset"] == SOURCE_DATASET]
+    isic_out = isic_out[isic_out["split"].notna()]
+    write(f"isic2019_source_seed{seed}.csv", canonical_csv(isic_out))
+    for dataset in TARGET_BUILD:
+        sub = df.assign(split=target0)
+        sub = sub[(sub["dataset"] == dataset) & sub["split"].notna()]
+        write(f"{dataset}_target_draw0.csv", canonical_csv(sub))
+
+    draw_lines: list[str] = []
+    for dataset in TARGET_BUILD:
+        cache: dict[int, pd.Series] = {}
+
+        def draw_split(d: int, _cache=cache) -> pd.Series:
+            if d not in _cache:
+                _cache[d] = make_target_split(df, d)
+            return _cache[d]
+
+        draw_lines.extend(_draw_lines(df, dataset, draw_split))
+        for d in range(N_DRAWS):
+            combined = df.assign(split=source.where(df["dataset"] == SOURCE_DATASET, draw_split(d)))
+            assert_no_leakage(combined)
+    write("target_draws.sha256", ("\n".join(draw_lines) + "\n").encode("utf-8"))
+
+    write("f1_study_flow.csv", study_flow(df).to_csv(index=False, lineterminator="\n").encode("utf-8"))
+    write("f2_cancer_mix.csv", cancer_mix(df).to_csv(index=False, lineterminator="\n").encode("utf-8"))
+    report["files_sha256"] = written
+    (out_dir / "build_report.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import json
+
+    from triage.config import load_study
+
+    parser = argparse.ArgumentParser(prog="triage.data.splits")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p_build = sub.add_parser("build")
+    p_build.add_argument("--raw-root", required=True)
+    p_build.add_argument("--hashes", required=True)
+    p_build.add_argument("--out-dir", required=True)
+    p_build.add_argument("--seed", type=int, default=None, help="default: seeds[0] from configs/study.yaml")
+    args = parser.parse_args(argv)
+    seed = args.seed if args.seed is not None else load_study().seeds[0]
+    report = build(Path(args.raw_root), Path(args.hashes), Path(args.out_dir), seed)
+    print(json.dumps(report, indent=1, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

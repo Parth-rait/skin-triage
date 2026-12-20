@@ -251,11 +251,24 @@ def hash_tars(specs: list[dict[str, Any]], workers: int, chunk: int = 200) -> pd
 def materialise(tar_path: str | Path, outer: str, inner_names: list[str], dest: str | Path) -> dict[str, str]:
     """Copy nested zips out of an outer zip (inside the tar) to `dest`. Returns member name -> local path."""
     paths: dict[str, str] = {}
+    os.makedirs(dest, exist_ok=True)
     with tarfile.open(tar_path, "r:") as tar:
         with zipfile.ZipFile(tar.extractfile(outer)) as archive:
             for inner in inner_names:
-                archive.extract(inner, path=dest)
-                paths[inner] = os.path.join(dest, inner)
+                target = os.path.join(dest, os.path.basename(inner))
+                part = target + ".part"
+                # Raw chunked writes: zipfile.extract failed with Errno 14 on /scratch (jobs 23238, 23241).
+                with archive.open(inner) as src, open(part, "wb", buffering=0) as dst:
+                    while True:
+                        chunk = src.read(64 << 20)
+                        if not chunk:
+                            break
+                        view = memoryview(chunk)
+                        while len(view):
+                            written = dst.write(view)
+                            view = view[written:]
+                os.replace(part, target)
+                paths[inner] = target
     return paths
 
 
