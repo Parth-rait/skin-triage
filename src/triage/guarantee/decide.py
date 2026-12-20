@@ -49,8 +49,7 @@ def _refer_all_reason(artifact: CalibrationArtifact) -> str | None:
 
 def _artifact_problem(key: str, artifact: CalibrationArtifact, pipeline_hash: str, beta: float, delta: float) -> str | None:
     """Step 3 consistency checks for one artifact. Returns the ABSTAIN reason, or None."""
-    expected_key = "all" if artifact.group is None else artifact.group
-    if key != expected_key:
+    if key != artifact.group:
         return f"artifact inconsistent: key {key!r} does not match group {artifact.group!r}"
     if artifact.pipeline_hash != pipeline_hash:
         return "pipeline_hash does not match the calibration artifact"
@@ -71,7 +70,7 @@ def _decide(
     gate: str,
     score: object,
     group: str | None,
-    artifacts: dict[str, CalibrationArtifact],
+    artifacts: dict[str | None, CalibrationArtifact],
     pipeline_hash: str,
     beta: float,
     delta: float,
@@ -91,6 +90,8 @@ def _decide(
         return _abstain("beta and delta must lie in (0, 1)", safe)
     if not artifacts:
         return _abstain("no calibration artifacts", safe)
+    if None in artifacts and len(artifacts) > 1:
+        return _abstain("artifact set mixes ungrouped and grouped", safe)
     for key, artifact in artifacts.items():
         problem = _artifact_problem(key, artifact, pipeline_hash, beta, delta)
         if problem is not None:
@@ -127,7 +128,7 @@ def decide(
     gate: str,
     score: float | None,
     group: str | None,
-    artifacts: dict[str, CalibrationArtifact],
+    artifacts: dict[str | None, CalibrationArtifact],
     pipeline_hash: str,
     beta: float = 0.05,
     delta: float = 0.10,

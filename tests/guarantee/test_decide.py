@@ -6,17 +6,26 @@ from scipy.stats import binom
 from triage.records import CalibrationArtifact, DECISION_STATES
 from triage.guarantee import decide as decide_mod
 from triage.guarantee.decide import decide
-from triage.guarantee.threshold import fit_threshold, tolerated_misses
+from triage.guarantee.threshold import fit_threshold
 
 HASH = "hash-ok"
 BETA, DELTA = 0.05, 0.10
 BOUND_SLACK = 1.96 * math.sqrt(0.1 * 0.9 / 20000)
 
 
+def tolerated_oracle(n, beta, delta):
+    """Independent copy of plan 3.4 using scipy directly: largest r with P(Bin(n, beta) <= r) <= delta."""
+    best = -1
+    for r in range(n + 1):
+        if binom.cdf(r, n, beta) <= delta:
+            best = r
+    return best
+
+
 def art(group="A", n_pos=441, threshold=0.3, pipeline_hash=HASH, rule="order_statistic",
         beta=BETA, delta=DELTA, tolerated=None):
     if tolerated is None:
-        tolerated = tolerated_misses(n_pos, beta, delta)
+        tolerated = tolerated_oracle(n_pos, beta, delta)
     return CalibrationArtifact(
         model_id="m", pipeline_hash=pipeline_hash, population="test", group=group,
         beta=beta, delta=delta, n_pos=n_pos, tolerated=tolerated, threshold=threshold,
@@ -55,7 +64,7 @@ def test_T4_10_raising_score_never_turns_refer_into_monitor():
 
 
 GATES = ["PASS", "RETAKE", "OUT_OF_SCOPE", "garbage"]
-GROUPS = ["A", None, "unseen"]
+GROUPS = ["A", None, "unseen", "all"]
 THR_A = 0.3
 SCORES = [
     None, float("nan"), float("inf"), -0.1, 0.0, THR_A - 1e-9, THR_A, 0.5, 1.0, 1.1,
@@ -64,10 +73,13 @@ SCORES = [
 
 
 def _grid_sets():
-    # Each corruption is applied to group A (the known group) and to group B where it makes sense.
+    # Ungrouped artifacts are keyed None. Corruptions hit group A and group B where they make sense.
     return {
         "ok": ok_set(),
-        "all key": {"all": art(None, threshold=0.3)},
+        "ungrouped key None": {None: art(None, threshold=0.3)},
+        "ungrouped keyed 'all'": {"all": art(None, threshold=0.3)},
+        "mixed None and named": {None: art(None, threshold=0.3), "B": art("B", threshold=0.5)},
+        "named group 'all'": {"all": art("all", threshold=0.6), "B": art("B", threshold=0.5)},
         "hash mismatch A": {"A": art("A", pipeline_hash="other"), "B": art("B", threshold=0.5)},
         "hash mismatch B": {"A": art("A", threshold=0.3), "B": art("B", threshold=0.5, pipeline_hash="other")},
         "n_pos 44 A": {"A": art("A", n_pos=44), "B": art("B", threshold=0.5)},
@@ -95,8 +107,8 @@ def _numeric_finite(score):
 
 
 def _oracle(gate, score, group, arts, h, beta=BETA, delta=DELTA):
-    """Expected (state, threshold used) for one grid cell, written from plan 5.4 and the
-    artifact-consistency rules without calling decide."""
+    """Expected (state, threshold used) for one grid cell, written from plan 5.4 and the artifact
+    rules without importing any triage code except the records. Ungrouped artifacts are keyed None."""
     if gate == "RETAKE":
         return "RETAKE", None
     if gate == "OUT_OF_SCOPE":
@@ -105,24 +117,27 @@ def _oracle(gate, score, group, arts, h, beta=BETA, delta=DELTA):
         return "ABSTAIN", None
     if not arts:
         return "ABSTAIN", None
+    if None in arts and len(arts) > 1:
+        return "ABSTAIN", None
     for key, a in arts.items():
-        if key != ("all" if a.group is None else a.group):
+        if key != a.group:
             return "ABSTAIN", None
         if a.pipeline_hash != h:
             return "ABSTAIN", None
         if a.beta != beta or a.delta != delta:
             return "ABSTAIN", None
-        if a.rule == "order_statistic" and a.tolerated != tolerated_misses(a.n_pos, beta, delta):
+        if a.rule == "order_statistic" and a.tolerated != tolerated_oracle(a.n_pos, beta, delta):
             return "ABSTAIN", None
         if a.threshold is not None and a.threshold != -math.inf and not (0 <= a.threshold <= 1):
             return "ABSTAIN", None
     s = _numeric_finite(score)
     if s is None or not (0 <= s <= 1):
         return "ABSTAIN", None
-    pool = [arts[group]] if group in arts else list(arts.values())
+    known = group is not None and group in arts
+    pool = [arts[group]] if known else list(arts.values())
     if any(a.n_pos < 45 or a.threshold is None or a.threshold == -math.inf or a.rule == "refer_all" for a in pool):
         return "REFER_ALL", None
-    thr = arts[group].threshold if group in arts else min(a.threshold for a in arts.values())
+    thr = arts[group].threshold if known else min(a.threshold for a in arts.values())
     return ("MONITOR" if s < thr else "REFER"), thr
 
 
@@ -142,7 +157,8 @@ def test_T4_11_monitor_only_when_all_conditions_hold():
         assert result.reasons, case
         if thr is not None:
             assert result.artifact is not None and result.artifact.threshold == thr, case
-        if result.state in ("REFER", "MONITOR") and group not in arts:
+        known = group is not None and group in arts
+        if result.state in ("REFER", "MONITOR") and not known:
             assert "group unknown: lowest threshold used" in result.reasons, case
         if _numeric_finite(score) is None:
             assert result.score is None, case
@@ -165,19 +181,46 @@ def test_T4_11_internal_failure_gives_abstain_not_monitor(monkeypatch, helper):
     assert r.artifact is None
 
 
-# ---- additional tests for the repair cycle (R4 rulings) ----
+# ---- R4 cycle 2: None-keyed ungrouped artifacts and the reviewer's counterexample ----
 
-@pytest.mark.parametrize("bad", [True, np.bool_(True), "0.5", b"0.5"])
-def test_bool_and_str_scores_abstain(bad):
-    r = decide("PASS", bad, "A", {"A": art("A")}, HASH)
+def test_R4_counterexample_all_key_with_group_none_abstains_not_monitor():
+    # Reviewer case: group "all", artifacts {"all": group None thr 0.6, "B": thr 0.5}, score 0.55.
+    # A string key must equal the artifact's group, so the set is inconsistent and must ABSTAIN.
+    arts = {"all": art(None, threshold=0.6), "B": art("B", threshold=0.5)}
+    r = decide("PASS", 0.55, "all", arts, HASH)
     assert r.state == "ABSTAIN"
-    assert r.score is None
+    assert r.state != "MONITOR"
 
 
-@pytest.mark.parametrize("good", [np.float32(0.1), np.float64(0.1), np.int64(0)])
-def test_numpy_numeric_scores_accepted(good):
-    r = decide("PASS", good, "A", {"A": art("A", threshold=0.3)}, HASH)
-    assert r.state == "MONITOR"
+def test_R4_mixed_none_and_named_keys_abstain():
+    arts = {None: art(None, threshold=0.6), "B": art("B", threshold=0.5)}
+    for group in ("B", None, "all"):
+        r = decide("PASS", 0.55, group, arts, HASH)
+        assert r.state == "ABSTAIN"
+        assert r.reasons == ["artifact set mixes ungrouped and grouped"]
+
+
+def test_R4_ungrouped_set_uses_its_one_artifact_for_any_requested_group():
+    arts = {None: art(None, threshold=0.3)}
+    for group in (None, "B", "all", "unseen"):
+        r = decide("PASS", 0.2, group, arts, HASH)
+        assert r.state == "MONITOR"
+        assert r.artifact.group is None and r.artifact.threshold == 0.3
+        assert "group unknown: lowest threshold used" in r.reasons
+        assert decide("PASS", 0.4, group, arts, HASH).state == "REFER"
+
+
+def test_R4_named_group_all_is_an_ordinary_group():
+    arts = {"all": art("all", threshold=0.6), "B": art("B", threshold=0.5)}
+    r = decide("PASS", 0.55, "all", arts, HASH)
+    assert r.state == "MONITOR" and r.artifact.threshold == 0.6
+    assert "group unknown: lowest threshold used" not in r.reasons
+
+
+def test_R4_ungrouped_artifact_keyed_by_string_abstains():
+    assert decide("PASS", 0.2, None, {"all": art(None, threshold=0.3)}, HASH).state == "ABSTAIN"
+    assert decide("PASS", 0.2, None, {"A": art(None, threshold=0.3)}, HASH).state == "ABSTAIN"
+    assert decide("PASS", 0.2, None, {None: art(None, threshold=0.3)}, HASH).state == "MONITOR"
 
 
 @pytest.mark.parametrize("bad_threshold", [-0.2, 1.5, float("nan"), float("inf")])
@@ -190,6 +233,19 @@ def test_threshold_outside_range_abstains(bad_threshold):
 def test_none_or_minus_inf_threshold_refers_everyone(refer_all_threshold):
     r = decide("PASS", 0.2, "A", {"A": art("A", threshold=refer_all_threshold)}, HASH)
     assert r.state == "REFER_ALL"
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), "0.5", b"0.5"])
+def test_bool_and_str_scores_abstain(bad):
+    r = decide("PASS", bad, "A", {"A": art("A")}, HASH)
+    assert r.state == "ABSTAIN"
+    assert r.score is None
+
+
+@pytest.mark.parametrize("good", [np.float32(0.1), np.float64(0.1), np.int64(0)])
+def test_numpy_numeric_scores_accepted(good):
+    r = decide("PASS", good, "A", {"A": art("A", threshold=0.3)}, HASH)
+    assert r.state == "MONITOR"
 
 
 def test_T4_13_known_group_uses_own_threshold_despite_refer_all_elsewhere():
@@ -217,12 +273,8 @@ def test_beta_and_delta_arguments_are_used():
     assert decide("PASS", 0.5, "A", arts, HASH).state == "ABSTAIN"
 
 
-def test_group_none_artifact_must_be_keyed_all():
-    assert decide("PASS", 0.2, None, {"all": art(None, threshold=0.3)}, HASH).state == "MONITOR"
-    assert decide("PASS", 0.2, None, {"A": art(None, threshold=0.3)}, HASH).state == "ABSTAIN"
-
-
 # ---- T4.12 (slow) ----
+# The simulated calibration uses the production fit_threshold, because it is the quantity under test.
 
 def _coverage_share(n, sims=20000, seed=0):
     rng = np.random.default_rng(seed)
@@ -238,7 +290,7 @@ def _coverage_share(n, sims=20000, seed=0):
 @pytest.mark.slow
 def test_T4_12_no_shift_coverage_share():
     n = 441
-    assert tolerated_misses(n) == 15
+    assert tolerated_oracle(n, BETA, DELTA) == 15
     print(f"T4.12 n=441 expected={binom.cdf(15, n, 0.05):.5f}")
     share = _coverage_share(n)
     print(f"T4.12 n=441 observed share={share:.5f} bound={0.10 + BOUND_SLACK:.5f}")
@@ -248,7 +300,7 @@ def test_T4_12_no_shift_coverage_share():
 @pytest.mark.slow
 def test_T4_12_no_shift_coverage_share_n77():
     n = 77
-    assert tolerated_misses(n) == 1
+    assert tolerated_oracle(n, BETA, DELTA) == 1
     print(f"T4.12 n=77 expected={binom.cdf(1, n, 0.05):.5f}")
     share = _coverage_share(n)
     print(f"T4.12 n=77 observed share={share:.5f} bound={0.10 + BOUND_SLACK:.5f}")
