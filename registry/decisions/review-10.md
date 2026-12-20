@@ -31,3 +31,26 @@
 - Job 23316 (fresh clone): make test 369 passed; real-weights tests 3 passed; 121 tracked files clean; COMPLETED 0:0.
 - Mutants M5, M13, M14 and M15 (code pin and checkpoint checks for DINOv2 and PanDerm) are all killed by the tests aimed at them.
 - Job 23315 failed because `/home` had reached its file limit (decision 12), not because of the code.
+
+## Cycle 0 review (2e70aaa): CHANGES_REQUIRED
+- **Reviewer:** code-reviewer (Haiku, independent). Logs under `~/skin-triage-run/review10/logs/`.
+- **Jobs:**
+  - 23336: fresh clone, make test 369 passed, 121 files clean; `-m real` 8 passed. (The implementer's "3 passed" covers `tests/scoring` only; the other 5 are the existing data tests, so the two agree.)
+  - 23338: numeric comparison, COMPLETED 0:0.
+  - 23348: 14 mutants, baseline 60 passed.
+  - 23337 and 23339 were void because of the reviewer's own script errors.
+- **Independent numbers:** features recomputed without importing our scoring code differ by exactly 0.0 for DINOv2 and EfficientNet-B3 on 5 synthetic images. The definitions match the pinned official code.
+
+**Findings and orchestrator rulings**
+- **H1 (high), accepted with a change.** MILK10k's tar also holds 958 unlabelled test images, and they would enter the feature file unmarked. **Fix:** every row records its source `archive` (train or test), the manifest counts rows per archive, and MILK10k test images are skipped by default and counted as `unlabelled_archive`. The extractor must not read labels: features stay independent of them. Joining to labels one-to-one is checked downstream, in Task 12.
+- **M1, accepted.** Part files go to `/scratch`; only the final Parquet, the failures file and the manifest go to `/home` (decision 12).
+- **M2, accepted.** Add tests that kill mutants A (feature order), C (crop rounding on odd sizes), G (decode rule in the hash), J (row accounting), L (RGB conversion) and M (finished parts are skipped). Mutant I is masked by a second guard and needs nothing.
+- **M2b, accepted.** Decode tests on CMYK, RGBA, transparent palette, 16-bit greyscale, truncated JPEG and broken PNG. Each must give a correct RGB image or a logged failure. A 16-bit image must never be silently clipped.
+- **M3, accepted.**
+  - The manifest records the full runtime: Python, torch, torchvision, timm, Pillow, NumPy, pyarrow, CUDA, cuDNN, device and GPU.
+  - Library versions stay out of `pipeline_hash`.
+  - Checking the runtime when a threshold is used belongs to Task 12 and Task 21 and is noted there. It needs no change to `decide()`.
+- **M4, accepted.** A lock file stops two jobs writing the same output. On resume, each finished part is read and checked, and redone if damaged.
+- **M5, accepted.** Declare the packages as an optional `features` extra in pyproject.toml. Torch is listed as provided by the cluster and is never installed by pip.
+- **L1:** keep the benchmark mode, which the plan's GPU discipline needs. Merge the numerics field into the runtime block.
+- **L3, accepted.** Correct the wording: timm's registry gives `crop_pct` 0.875; we use 1.0 from the weights' `config.json`.
