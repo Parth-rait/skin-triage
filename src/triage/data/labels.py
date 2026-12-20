@@ -34,7 +34,8 @@ fitzpatrick17k (fitzpatrick17k.csv; labels only, images not yet available)
 
 Mapping rules for diagnosis_3 are in the tables below. Anything not listed raises UnknownLabel.
 The only fallback: an ISIC or MILK row with diagnosis_3 missing maps to NONE when
-diagnosis_1 == "Benign"; otherwise it is excluded as PENDING_REVIEW.
+diagnosis_1 == "Benign" and diagnosis_2 is in BENIGN_DX2_WHEN_DX3_MISSING (any other
+benign diagnosis_2 raises UnknownLabel). A non-benign diagnosis_1 is excluded as PENDING_REVIEW.
 """
 
 from __future__ import annotations
@@ -177,6 +178,17 @@ _FITZ_NONE: tuple[str, ...] = (
     "vitiligo", "xanthomas", "xeroderma pigmentosum",
 )
 FITZ_DX.update({label: (NONE, None) for label in _FITZ_NONE})
+
+# diagnosis_2 groups observed on rows with diagnosis_3 missing and diagnosis_1 == "Benign"
+# (ISIC 2019: 253 images; MILK10k: 63 lesions). Each is a benign, non-cancer group. Any other
+# benign diagnosis_2 raises UnknownLabel.
+BENIGN_DX2_WHEN_DX3_MISSING: frozenset[str] = frozenset({
+    "Benign soft tissue proliferations - Vascular",
+    "Benign soft tissue proliferations - Fibro-histiocytic",
+    "Inflammatory or infectious diseases",
+    "Benign - Other",
+    "Exogenous",
+})
 
 # ISIC / MILK confirmation types. Only histopathology counts as confirmed.
 CONFIRM_TYPES: dict[str, bool] = {
@@ -372,10 +384,13 @@ def _archive_rows(name: str, raw: pd.DataFrame) -> list[dict[str, Any]]:
             ))
             continue
 
-        # diagnosis_3 missing. A benign diagnosis_1 gives NONE; anything else is pending review.
+        # diagnosis_3 missing. Only the benign diagnosis_2 groups seen in the real files map to
+        # NONE. Any other benign group raises; a non-benign diagnosis_1 is pending review.
         label = f"(diagnosis_3 missing) {d2}"
         if d1 == "Benign":
-            kind, reason, rule = NONE, None, "diagnosis_3 missing; diagnosis_1=Benign -> NONE"
+            if d2 not in BENIGN_DX2_WHEN_DX3_MISSING:
+                raise UnknownLabel(name, label)
+            kind, reason, rule = NONE, None, "diagnosis_3 missing; diagnosis_1=Benign, diagnosis_2 whitelisted -> NONE"
         else:
             kind = EXCLUDE
             reason = f"PENDING_REVIEW: {label}; diagnosis_1={d1}"

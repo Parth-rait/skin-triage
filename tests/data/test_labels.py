@@ -242,6 +242,17 @@ def test_output_has_lesion_fields_and_keeps_raw_label_and_rule() -> None:
         Lesion(**{k: record[k] for k in LESION_FIELDS})
 
 
+def test_unseen_benign_diagnosis_2_with_missing_diagnosis_3_raises() -> None:
+    # The fallback only covers the diagnosis_2 groups seen in the real files.
+    # A new benign group must raise, not be recoded to NONE silently.
+    with pytest.raises(UnknownLabel, match="Benign - Brand new group"):
+        harmonise(
+            "isic2019",
+            isic_frame({"diagnosis_3": None, "diagnosis_1": "Benign",
+                        "diagnosis_2": "Benign - Brand new group"}),
+        )
+
+
 def test_benign_missing_diagnosis_3_is_none_by_hierarchy() -> None:
     out = harmonise(
         "isic2019",
