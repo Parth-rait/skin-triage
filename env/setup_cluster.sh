@@ -10,6 +10,31 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_DIR="${ENV_DIR:-$HOME/envs/triage}"
+
+# ---- ENV_DIR guard: runs before any venv, mkdir or pip command ----
+# Allowed: exactly $HOME/envs/triage, or any path under /scratch/$USER/triage/.
+# Refused: every other path, and any env named aftershock, dl or parc-full.
+RESOLVED_ENV="$(realpath -m -- "$ENV_DIR")"
+ALLOWED_MAIN="$(realpath -m -- "$HOME/envs/triage")"
+ALLOWED_SCRATCH="/scratch/${USER:-unknown}/triage/"
+case "$(basename "$RESOLVED_ENV")" in
+  aftershock|dl|parc-full)
+    echo "REFUSED: ENV_DIR=$RESOLVED_ENV names another project's env ($(basename "$RESOLVED_ENV")). Never touched." >&2
+    exit 2 ;;
+esac
+if [ "$RESOLVED_ENV" = "$ALLOWED_MAIN" ]; then
+  :
+elif [[ "$RESOLVED_ENV" == "$ALLOWED_SCRATCH"* ]]; then
+  :
+else
+  echo "REFUSED: ENV_DIR=$RESOLVED_ENV is not $ALLOWED_MAIN and not under $ALLOWED_SCRATCH" >&2
+  exit 2
+fi
+echo "ENV_DIR guard OK: $RESOLVED_ENV"
+if [ "${GUARD_ONLY:-0}" = "1" ]; then
+  exit 0
+fi
+
 WHEELS="/scratch/$USER/triage/wheels"
 CONSTRAINTS="$REPO_DIR/env/constraints.txt"
 REQS="$REPO_DIR/env/requirements-cluster.txt"
