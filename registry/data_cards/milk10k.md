@@ -12,7 +12,7 @@ Tar: `/scratch/$USER/triage/tars/milk10k.tar`, 364,851,200 bytes, sha256 `5f9e5a
 ## Licence (quoted)
 Per image: `copyright_license` is **CC-BY-NC** for all 10,480 training rows in collection 425 (API) and for all 10,480 training rows and all 958 test rows in the metadata CSVs (job 23160). The attribution for every row is `MILK study team` (job 23160).
 
-The zip's licence file `licenses/CC-BY-NC.txt` is a CC BY-NC 4.0 legal code, titled "Attribution-NonCommercial 4.0 International" (19,352 bytes, the same size as the ISIC 2019 licence file; the contents were not compared). The zip's `attribution.txt` contains the text `MILK study team`.
+The zip's licence file `licenses/CC-BY-NC.txt` is a CC BY-NC 4.0 legal code, titled "Attribution-NonCommercial 4.0 International" (19,352 bytes, sha256 `c099de4e7ae71269a11d9e331a42653772e7f24fee54137c7118d00af40d208d`). It is **byte-identical** to the ISIC 2019 `LICENSE.txt` (job 23210, log `~/skin-triage-run/task7/logs/task7-r7red-23210.out`, `LICENSE_BYTE_IDENTICAL True`). The zip's `attribution.txt` contains the text `MILK study team`.
 
 ## Who may use it
 - Non-commercial use only, with attribution (CC BY-NC 4.0).
@@ -39,3 +39,4 @@ The metadata CSVs have a `skin_tone_class` column. Its scale is **milk10k_tone**
 3. **Possible cross-dataset duplicates.** MILK10k lesions can share a lesion ID with ISIC 2019 (plan T9.2 expects 859). Deduplication is Task 9.
 4. **Multiple images per lesion.** 10,480 training images share 5,240 lesion IDs. Calibration and test use one image per lesion (Task 9).
 5. **Tone scale differs from Fitzpatrick.** See above. The two scales are kept apart.
+6. **Do not use the packed challenge GroundTruth CSVs for diagnosis (review-07 F13).** `MILK10k_Training_GroundTruth.csv` (and the Supplement CSV, which has a `diagnosis_full` column) are carried in the tar for completeness only. Diagnosis comes from the API fields, as in item 1.

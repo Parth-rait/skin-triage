@@ -2,6 +2,12 @@
 # Raw sha256 values must match registry/checksums/raw_archives.sha256 (tests/data/test_download.py checks this).
 # md5 values are the S3 single-part ETags recorded by slurm/download_raw.sh; they are checked inside Slurm, not on the login node.
 # Tone scales are separate named scales. They are never merged.
+#
+# Meaning of two fields (review-07 F4):
+#   restricted: true means a signed data-use agreement is required before access (DDI, MIDAS).
+#               Non-commercial terms are carried in `licence`, not in this flag.
+#   licence:    for each package, the most restrictive licence stated anywhere for that package
+#               applies (provisional ruling; a human must confirm). ISIC 2019 is therefore treated as CC-BY-NC.
 
 tone_scales:
   milk10k_tone:

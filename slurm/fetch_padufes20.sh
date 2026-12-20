@@ -10,7 +10,7 @@
 # Output: /scratch/$USER/triage/raw/padufes20/zr7vgbcyr2-1.zip
 #
 # Run from the login node in the background:
-#   cd "$HOME/skin-triage-run/data"
+#   cd "$HOME/skin-triage-run/<branch>"   (the repo clone on the cluster)
 #   setsid nohup bash slurm/fetch_padufes20.sh > logs/fetch_padufes20.log 2>&1 < /dev/null &
 
 set -u

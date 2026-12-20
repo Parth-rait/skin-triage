@@ -119,9 +119,17 @@ class DatasetSpec(BaseModel):
     status: Literal["available", "access_pending"]
     version: str = Field(min_length=1)
     source_urls: tuple[str, ...] = ()
-    licence: str = Field(min_length=1)
+    licence: str = Field(
+        min_length=1,
+        description="Licence and non-commercial terms as stated by the source. Quoted in the data card.",
+    )
     image_licences: tuple[str, ...] = ()
-    restricted: bool
+    restricted: bool = Field(
+        description=(
+            "True when a signed data-use agreement is required before access (DDI, MIDAS). "
+            "Non-commercial terms are carried in `licence`, not here."
+        ),
+    )
     test_only: bool = False
     tone_scale: str | None = None
     api_collection: int | None = None
@@ -360,14 +368,29 @@ def image_id_from_member(member: str) -> str:
     return stem
 
 
+KNOWN_SIDECAR_NAMES = frozenset({"ATTRIBUTION.txt", "attribution.txt", "LICENSE.txt", "CC-BY-NC.txt"})
+
+
 def zip_image_ids(path: str | Path) -> set[str]:
-    """Image ids in a zip of .jpg members. Two members for one id (original and copy) raise DownloadError."""
+    """Image ids in an image zip.
+
+    Allowed members: .jpg images, directory entries, and the known sidecar files in KNOWN_SIDECAR_NAMES.
+    Any other member raises DownloadError (nothing is skipped silently). Two members for one id
+    (original and copy) also raise.
+    """
     ids: list[str] = []
     with zipfile.ZipFile(path) as archive:
         for name in archive.namelist():
-            if name.endswith("/") or not name.lower().endswith((".jpg", ".jpeg")):
+            if name.endswith("/"):
                 continue
-            ids.append(image_id_from_member(name))
+            if name.lower().endswith((".jpg", ".jpeg")):
+                ids.append(image_id_from_member(name))
+            elif Path(name).name in KNOWN_SIDECAR_NAMES:
+                continue
+            else:
+                raise DownloadError(
+                    f"{path}: unexpected member {name!r}; only .jpg images and the known sidecar files are allowed"
+                )
     repeated = sorted(i for i, count in Counter(ids).items() if count > 1)
     if repeated:
         raise DownloadError(f"{path}: {len(repeated)} image ids have more than one member, e.g. {repeated[:3]}")
@@ -532,18 +555,25 @@ def summarise(spec: DatasetSpec, root: str | Path, tar_path: str | Path) -> dict
                     out["empty_diagnosis_3"] = sum(1 for r in rows if not r["diagnosis_3"])
                     out["distinct_lesion_id"] = len({r["lesion_id"] for r in rows if r["lesion_id"]})
             elif member.name.endswith(".zip"):
-                with zipfile.ZipFile(root / member.name) as archive:
+                zip_path = root / member.name
+                with zipfile.ZipFile(zip_path) as archive:
                     names = archive.namelist()
-                    out[f"{key}.image_entries"] = sum(
-                        1 for n in names if not n.endswith("/") and n.lower().endswith((".jpg", ".jpeg", ".png"))
-                    )
-                    out[f"{key}.downsampled_copies"] = sum(
-                        1 for n in names if _DOWNSAMPLED_SUFFIX in Path(n).stem
-                    )
-                    out[f"{key}.nested_zips"] = sum(1 for n in names if n.endswith(".zip"))
-                    if "metadata.csv" in names:
-                        text = archive.read("metadata.csv").decode("utf-8")
-                        out[f"{key}:metadata.csv.rows"] = len(list(csv.DictReader(io.StringIO(text))))
+                    has_images = any(n.lower().endswith((".jpg", ".jpeg")) for n in names)
+                if has_images:
+                    # Image zip: same strict rule as the build (unknown members raise).
+                    ids = zip_image_ids(zip_path)
+                    out[f"{key}.image_ids"] = len(ids)
+                    with zipfile.ZipFile(zip_path) as archive:
+                        out[f"{key}.downsampled_copies"] = sum(
+                            1 for n in archive.namelist() if _DOWNSAMPLED_SUFFIX in Path(n).stem
+                        )
+                else:
+                    # Container zip (PAD-UFES-20): nested image zips and a metadata CSV.
+                    with zipfile.ZipFile(zip_path) as archive:
+                        out[f"{key}.nested_zips"] = sum(1 for n in names if n.endswith(".zip"))
+                        if "metadata.csv" in names:
+                            text = archive.read("metadata.csv").decode("utf-8")
+                            out[f"{key}:metadata.csv.rows"] = len(list(csv.DictReader(io.StringIO(text))))
     return out
 
 

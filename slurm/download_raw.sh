@@ -95,8 +95,9 @@ fetch_one() {  # rel url size
 }
 
 # ISIC Archive API v2: page through one collection into JSON pages, following the "next" link.
-# The login node does not parse JSON: the next URL is read with a plain text match
-# ("next":"https://...", no quotes inside the URL). Pages are written as .part and renamed
+# The login node does not parse JSON. Reading the next-page URL with grep is part of the network
+# fetch (decision 2026-12-20-03, review-07 F11): it computes nothing and parses no data. The URL has
+# no quotes inside it, so one plain text match finds it. Pages are written as .part and renamed
 # when curl succeeds. The page count, JSON validity and image count are checked in Slurm.
 fetch_isic_api() {  # collection_id
   local cid="$1"

@@ -5,13 +5,14 @@ Tar: `/scratch/$USER/triage/tars/padufes20.tar`, 3,593,349,120 bytes, sha256 `43
 (recorded in `registry/checksums/padufes20.tar.sha256`). Built and verified by Slurm job 23155. The tar holds the Mendeley zip unchanged.
 
 ## Version and source
-- PAD-UFES-20: a skin lesion dataset composed of patient data and clinical images collected from smartphones. Version 1, published 7 July 2020. DOI 10.17632/zr7vgbcyr2.1. Record: `https://data.mendeley.com/datasets/zr7vgbcyr2/1`.
+- PAD-UFES-20 (title on the Mendeley page: "PAD-UFES-20: a skin lesion dataset composed of patient data and clinical images collected from smartphones"). Version 1, publication date 7 July 2020 (per the Mendeley page, as fetched by a summary tool; not in the static curl copy). Record: `https://data.mendeley.com/datasets/zr7vgbcyr2/1`. DOI 10.17632/zr7vgbcyr2.1 as recorded in `registry/data_access.md`; the static curl copy of the page does not contain the DOI string, so a person must confirm it in a browser.
 - Download: the Mendeley public API "Download All" route (`https://data.mendeley.com/public-api/zip/zr7vgbcyr2/download/1`), fetched on the login node by `slurm/fetch_padufes20.sh`.
 - Raw file and sha256: `configs/datasets.yaml` (dataset `padufes20`) and `registry/checksums/raw_archives.sha256`.
-- Attribution, as recorded in `registry/data_access.md`: Pacheco et al., Data in Brief 2020. (Not re-read from the Mendeley page in this task.)
+- Citation: **not verified.** The "Pacheco et al., Data in Brief 2020" attribution in `registry/data_access.md` has not been checked against a primary source. Do not cite it until a person does.
 
-## Licence (quoted)
-From the Mendeley Data dataset page (read 20 December 2026): **"CC BY 4.0"** under the Licence heading. The page's "Learn more" link is the standard Creative Commons link.
+## Licence (not quotable from a curl copy)
+- The Mendeley dataset page (`https://data.mendeley.com/datasets/zr7vgbcyr2/1`) was fetched on the login node with curl on 20 December 2026 (`~/skin-triage-run/task7/licence/mendeley.html`). The page is rendered by JavaScript, and its static HTML does not contain the licence line. The Mendeley public API returned HTTP 502 the same day, so **no licence sentence can be quoted from a curl copy.**
+- A summary fetch (not byte-exact) reported the licence as **CC BY 4.0**. Treat that as unconfirmed until a person opens the page in a browser, reads the Licence heading, and quotes it here with the date read.
 
 ## Who may use it
 - Attribution required (CC BY 4.0). Commercial use is not restricted by the licence.
