@@ -27,3 +27,8 @@ Each entry is a breach of the project's operating rules that an agent disclosed 
 - **What happened:** the agent self-reported one no-op `python3 -c 1` on the Mac, and `unzip -l` and `tar tf` listings on the login node. Listing a multi-GB tar is not a check of a few seconds.
 - **Impact:** none on any result. Every hash, count and test came from Slurm jobs 23233–23253.
 - **Count:** this is the sixth agent slip. Briefs now name `python3 -c` and archive listings explicitly.
+
+## 2026-12-20: Task 10 implementer ran Python on the login node and the Mac
+- **What happened:** the agent self-reported one `python3 -I -c` on the login node, to read a small JSON file, and one `python3 --version` on the Mac. It also first put model weights in `triage/weights` and `triage/checkouts`, then moved them into `triage/cache/` and checked the sha256 values again.
+- **Impact:** none on any result. All tests came from Slurm jobs.
+- **Count:** this is the seventh agent slip of this kind, despite explicit wording in every brief.
