@@ -14,6 +14,7 @@ import pandas as pd
 import pytest
 from matplotlib.text import Text
 
+from triage.config import load_study
 from triage.figures import plots, style
 
 PLANS = {
@@ -144,19 +145,61 @@ def test_F2_deepcopy_of_a_frame_example_with_flag_false_raises(name, tmp_path):
         WRITERS[name](frame, tmp_path / name)
 
 
-def test_F2_real_copy_with_a_changed_value_draws_unstamped(tmp_path):
-    real = copy.deepcopy(plots.EXAMPLE_F3)
-    real["example"] = False
-    real["rows"][0]["miss_rate"] = 0.21
-    pdf = plots.f3(real, tmp_path / "real")
+def test_F2_real_dict_with_a_changed_value_draws_unstamped(real_copy, tmp_path):
+    pdf = plots.f3(real_copy("f3"), tmp_path / "real")
     assert b"EXAMPLE" not in pdf.read_bytes()
 
 
-def test_F2_real_frame_with_a_changed_value_draws_unstamped(tmp_path):
-    real = _with_frame_value("f4", "miss_rate", 0.02)
-    real.attrs = {**plots.EXAMPLE_F4.attrs, "example": False, "title": "A real finding", "population": "real"}
-    pdf = plots.f4(real, tmp_path / "real")
+def test_F2_real_frame_with_a_changed_value_draws_unstamped(real_copy, tmp_path):
+    pdf = plots.f10(real_copy("f10"), tmp_path / "real")
     assert b"EXAMPLE" not in pdf.read_bytes()
+
+
+@pytest.mark.parametrize("name", ["f3", "f6"])
+def test_F2_dict_changed_only_in_population_raises(name, tmp_path):
+    data = copy.deepcopy(INPUTS[name])
+    data["example"] = False
+    data["population"] = "a different population label, same data"
+    with pytest.raises(ValueError, match="EXAMPLE"):
+        WRITERS[name](data, tmp_path / name)
+
+
+@pytest.mark.parametrize("name", ["f3", "f6"])
+def test_F2_dict_changed_only_in_title_raises(name, tmp_path):
+    data = copy.deepcopy(INPUTS[name])
+    data["example"] = False
+    data["title"] = "A different title, same data"
+    with pytest.raises(ValueError, match="EXAMPLE"):
+        WRITERS[name](data, tmp_path / name)
+
+
+@pytest.mark.parametrize("name", ["f4", "f8", "f10"])
+def test_F2_frame_changed_only_in_population_raises(name, tmp_path):
+    frame = copy.deepcopy(INPUTS[name])
+    frame.attrs = {**INPUTS[name].attrs, "example": False, "population": "a different population label"}
+    with pytest.raises(ValueError, match="EXAMPLE"):
+        WRITERS[name](frame, tmp_path / name)
+
+
+@pytest.mark.parametrize("name", ["f4", "f8", "f10"])
+def test_F2_frame_changed_only_in_title_raises(name, tmp_path):
+    frame = copy.deepcopy(INPUTS[name])
+    frame.attrs = {**INPUTS[name].attrs, "example": False, "title": "A different title"}
+    with pytest.raises(ValueError, match="EXAMPLE"):
+        WRITERS[name](frame, tmp_path / name)
+
+
+def test_F2_frame_changed_only_in_contrast_raises(tmp_path):
+    frame = copy.deepcopy(INPUTS["f8"])
+    frame.attrs = {**INPUTS["f8"].attrs, "example": False, "contrast": "a different contrast label"}
+    with pytest.raises(ValueError, match="EXAMPLE"):
+        plots.f8(frame, tmp_path / "f8")
+
+
+@pytest.mark.parametrize("name", sorted(WRITERS))
+def test_F2_one_plotted_value_changed_is_not_refused(name, real_copy, tmp_path):
+    WRITERS[name](real_copy(name), tmp_path / name)
+    assert (tmp_path / f"{name}.png").exists()
 
 
 # F3: the F6 referral note is pinned to its exact text, so a swapped interval fails ---
@@ -213,6 +256,34 @@ def test_F5_rendered_gap_between_title_and_plot_is_bounded(name):
 def test_F7_observed_bar_lies_inside_its_interval():
     observed = plots.waterfall_bars(plots.EXAMPLE_F6)[-1][1]
     assert plots.EXAMPLE_F6["observed_low"] <= observed <= plots.EXAMPLE_F6["observed_high"]
+
+
+def _f6_with_interval(low: float, high: float) -> dict:
+    data = copy.deepcopy(plots.EXAMPLE_F6)
+    data["observed_low"], data["observed_high"] = low, high
+    return data
+
+
+def _observed() -> float:
+    return load_study().beta + plots.EXAMPLE_F6["excess"]
+
+
+def test_F7_interval_entirely_above_the_observed_bar_raises():
+    with pytest.raises(ValueError, match="F6"):
+        plots.waterfall_bars(_f6_with_interval(_observed() + 0.01, _observed() + 0.03))
+
+
+def test_F7_interval_entirely_below_the_observed_bar_raises():
+    with pytest.raises(ValueError, match="F6"):
+        plots.waterfall_bars(_f6_with_interval(_observed() - 0.03, _observed() - 0.01))
+
+
+def test_F7_observed_equal_to_the_lower_edge_is_allowed():
+    plots.waterfall_bars(_f6_with_interval(_observed(), _observed() + 0.01))
+
+
+def test_F7_observed_equal_to_the_upper_edge_is_allowed():
+    plots.waterfall_bars(_f6_with_interval(_observed() - 0.01, _observed()))
 
 
 # F9: every PNG is 300 dpi, read from its pHYs chunk --------------------------------------------

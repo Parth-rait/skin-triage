@@ -24,18 +24,6 @@ INPUTS = {
 }
 
 
-def _as_real(base):
-    """The same invented input with example=False and a different population (F2: not a copy of the EXAMPLE object)."""
-    if isinstance(base, pd.DataFrame):
-        out = base.copy()
-        out.attrs = {**base.attrs, "example": False, "population": "real test population"}
-        return out
-    out = copy.deepcopy(base)
-    out["example"] = False
-    out["population"] = "real test population"
-    return out
-
-
 def _build(name, data):
     return style.build(PLANS[name](data), DRAWS[name])
 
@@ -77,8 +65,8 @@ def _overlapping_pairs(fig):
 
 @pytest.mark.parametrize("name", sorted(PLANS))
 @pytest.mark.parametrize("kind", ["example", "real"])
-def test_V1_no_two_text_artists_overlap(name, kind):
-    data = INPUTS[name] if kind == "example" else _as_real(INPUTS[name])
+def test_V1_no_two_text_artists_overlap(name, kind, real_copy):
+    data = INPUTS[name] if kind == "example" else real_copy(name)
     fig = _build(name, data)
     try:
         assert _overlapping_pairs(fig) == []

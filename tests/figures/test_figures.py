@@ -313,13 +313,8 @@ def test_T14_5_example_stamp_is_visible_on_the_figure(name):
         plt.close(fig)
 
 
-def _real(base):
-    """A real input: example=False and a different population, so it is not a copy of the EXAMPLE object (F2)."""
-    return _with(base, example=False, population="real test population")
-
-
-def test_T14_5_real_figure_has_no_visible_stamp():
-    real = _real(plots.EXAMPLE_F3)
+def test_T14_5_real_figure_has_no_visible_stamp(real_copy):
+    real = real_copy("f3")
     fig = style.build(plots.plan_f3(real), plots._draw_f3)
     try:
         assert "EXAMPLE" not in [t.get_text() for t in fig.texts]
@@ -327,8 +322,8 @@ def test_T14_5_real_figure_has_no_visible_stamp():
         plt.close(fig)
 
 
-def test_T14_5_real_result_is_never_stamped(tmp_path):
-    real = _real(plots.EXAMPLE_F3)
+def test_T14_5_real_result_is_never_stamped(tmp_path, real_copy):
+    real = real_copy("f3")
     pdf = plots.f3(real, tmp_path / "real")
     assert b"EXAMPLE" not in pdf.read_bytes()
     assert plots.plan_f3(real).example is False
