@@ -151,6 +151,20 @@ def test_refer_all_keeps_rule_and_has_no_threshold():
 
 
 # ---- T5.5 (slow): no appearance change, true target miss rate ----
+#
+# SCOPE OF THESE SLOW TESTS (R5 review, 0d2fa38):
+# - The 0.1131 bound (10% + 1.96 SE over 2,000 runs) is a loose sanity check on the
+#   guarantee. It is NOT a proof and NOT a power test.
+# - It cannot tell delta/K from delta in the per-type bound. A mutant that uses delta
+#   in place of delta/K still has violation shares inside delta (measured 0.0085 and
+#   0.0205), so these tests pass on it. That mutant is caught by T5_2, by the
+#   reference-walk test and by the refer-all tests in this file. Those tests must
+#   never be weakened or removed.
+# - The near-binding case (counts x5) is a STRESS SCENARIO, not a power test and not
+#   the real calibration counts. It shows the true miss rate can sit close to beta on
+#   average. It catches a high-to-low scan (T5.1 also does) and the plug-in control.
+# - The plug-in negative control shows this slow test does detect a broken bound
+#   (share above 0.20). It does not show detection of a delta/K mistake.
 
 # Per-type score distributions (Beta). Chosen only to be continuous and different per type;
 # the claim being tested is distribution-free within a type. Truth comes from the Beta CDFs.
