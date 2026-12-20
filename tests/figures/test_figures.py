@@ -292,7 +292,8 @@ def test_T14_4_referral_interval_must_bracket_the_point():
 # T14.5 --------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("name", sorted(FIGS))
-def test_T14_5_example_input_is_stamped_in_pdf(name, tmp_path):
+def test_T14_5_pdf_bytes_contain_EXAMPLE(name, tmp_path):
+    """Checks the PDF bytes only, which carry the EXAMPLE word in the Title metadata. The visible stamp is checked separately."""
     fn, example = FIGS[name]
     pdf = fn(example, tmp_path / name)
     assert b"EXAMPLE" in pdf.read_bytes()
@@ -312,8 +313,13 @@ def test_T14_5_example_stamp_is_visible_on_the_figure(name):
         plt.close(fig)
 
 
+def _real(base):
+    """A real input: example=False and a different population, so it is not a copy of the EXAMPLE object (F2)."""
+    return _with(base, example=False, population="real test population")
+
+
 def test_T14_5_real_figure_has_no_visible_stamp():
-    real = _with(plots.EXAMPLE_F3, example=False)
+    real = _real(plots.EXAMPLE_F3)
     fig = style.build(plots.plan_f3(real), plots._draw_f3)
     try:
         assert "EXAMPLE" not in [t.get_text() for t in fig.texts]
@@ -322,7 +328,7 @@ def test_T14_5_real_figure_has_no_visible_stamp():
 
 
 def test_T14_5_real_result_is_never_stamped(tmp_path):
-    real = _with(plots.EXAMPLE_F3, example=False)
+    real = _real(plots.EXAMPLE_F3)
     pdf = plots.f3(real, tmp_path / "real")
     assert b"EXAMPLE" not in pdf.read_bytes()
     assert plots.plan_f3(real).example is False

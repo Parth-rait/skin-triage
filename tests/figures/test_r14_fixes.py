@@ -63,9 +63,9 @@ def _nan_at(base, key, index=0):
 def test_H1_non_finite_f6_part_raises(part, value, tmp_path):
     bad = copy.deepcopy(plots.EXAMPLE_F6)
     bad[part] = value
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="finite"):
         plots.waterfall_bars(bad)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="finite"):
         plots.f6(bad, tmp_path / "f6")
 
 
@@ -127,7 +127,7 @@ def test_M1_non_finite_plotted_position_raises(name, key, value, tmp_path):
         bad.loc[bad.index[0], key] = value
     else:
         bad["rows"][0][key] = value
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="finite"):
         WRITERS[name](bad, tmp_path / name)
 
 

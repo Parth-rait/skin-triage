@@ -25,13 +25,14 @@ INPUTS = {
 
 
 def _as_real(base):
-    """The same invented input with example=False (a copy, so the module EXAMPLE object is untouched)."""
+    """The same invented input with example=False and a different population (F2: not a copy of the EXAMPLE object)."""
     if isinstance(base, pd.DataFrame):
         out = base.copy()
-        out.attrs = {**base.attrs, "example": False}
+        out.attrs = {**base.attrs, "example": False, "population": "real test population"}
         return out
     out = copy.deepcopy(base)
     out["example"] = False
+    out["population"] = "real test population"
     return out
 
 

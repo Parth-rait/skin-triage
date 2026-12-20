@@ -1,0 +1,236 @@
+"""Task 14A final repair (registry/decisions/review-14.md, orchestrator rulings F1-F9).
+
+Each test names the finding it covers. Probe strings are the reviewer's long inputs.
+"""
+from __future__ import annotations
+
+import copy
+import struct
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+from matplotlib.text import Text
+
+from triage.figures import plots, style
+
+PLANS = {
+    "f3": plots.plan_f3, "f4": plots.plan_f4, "f5": plots.plan_f5, "f6": plots.plan_f6,
+    "f7": plots.plan_f7, "f8": plots.plan_f8, "f9": plots.plan_f9, "f10": plots.plan_f10,
+    "f11": plots.plan_f11,
+}
+DRAWS = {name: getattr(plots, f"_draw_{name}") for name in PLANS}
+WRITERS = {name: getattr(plots, name) for name in PLANS}
+INPUTS = {
+    "f3": plots.EXAMPLE_F3, "f4": plots.EXAMPLE_F4, "f5": plots.EXAMPLE_F5, "f6": plots.EXAMPLE_F6,
+    "f7": plots.EXAMPLE_F7, "f8": plots.EXAMPLE_F8, "f9": plots.EXAMPLE_F9, "f10": plots.EXAMPLE_F10,
+    "f11": plots.EXAMPLE_F11,
+}
+
+# The reviewer's probe inputs (F1, F8, F10 of the cycle 2 re-review).
+LONG_CANCER_TYPE = "a cancer type name that is very long and descriptive for stress testing " * 2
+LONG_CONTRAST = "clinical minus dermoscopy measured at the operating threshold chosen before any data " * 2
+LONG_GROUP = "tone group with an extremely long descriptive name used only for this probe " * 2
+
+
+def _with_frame_value(name: str, column: str, value) -> pd.DataFrame:
+    frame = INPUTS[name].copy()
+    frame.attrs = dict(INPUTS[name].attrs)
+    frame.loc[frame.index[0], column] = value
+    return frame
+
+
+def _probe(name: str) -> pd.DataFrame:
+    if name == "f5":
+        return _with_frame_value("f5", "cancer_type", LONG_CANCER_TYPE)
+    if name == "f10":
+        return _with_frame_value("f10", "group", LONG_GROUP)
+    frame = INPUTS["f8"].copy()
+    frame.attrs = {**INPUTS["f8"].attrs, "contrast": LONG_CONTRAST}
+    return frame
+
+
+def _all_text_inside(fig) -> None:
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    width, height = fig.bbox.width, fig.bbox.height
+    for t in fig.findobj(Text):
+        if not t.get_visible() or not t.get_text().strip():
+            continue
+        box = t.get_window_extent(renderer)
+        assert box.x0 >= -0.5 and box.y0 >= -0.5 and box.x1 <= width + 0.5 and box.y1 <= height + 0.5, (
+            f"text leaves the figure: {t.get_text()[:60]!r}"
+        )
+
+
+def _overlapping_pairs(fig) -> list[tuple[str, str]]:
+    """Pairs of drawn text artists whose boxes overlap. Tick labels whose tick lies outside the view are skipped."""
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    hidden = set()
+    for ax in fig.axes:
+        for axis, (lo, hi) in ((ax.xaxis, sorted(ax.get_xlim())), (ax.yaxis, sorted(ax.get_ylim()))):
+            for tick in axis.get_major_ticks():
+                if not lo - 1e-9 <= tick.get_loc() <= hi + 1e-9:
+                    hidden.add(id(tick.label1))
+                    hidden.add(id(tick.label2))
+    texts = [t for t in fig.findobj(Text) if t.get_visible() and t.get_text().strip() and id(t) not in hidden]
+    boxes = [(t.get_text(), t.get_window_extent(renderer)) for t in texts]
+    pairs = []
+    for i in range(len(boxes)):
+        for j in range(i + 1, len(boxes)):
+            (ta, a), (tb, b) = boxes[i], boxes[j]
+            if a.x0 < b.x1 - 0.5 and b.x0 < a.x1 - 0.5 and a.y0 < b.y1 - 0.5 and b.y0 < a.y1 - 0.5:
+                pairs.append((ta[:30], tb[:30]))
+    return pairs
+
+
+# F1: long row labels, group names and the F8 contrast wrap or cap; text never leaves the figure ---
+
+@pytest.mark.parametrize("name", ["f5", "f8", "f10"])
+def test_F1_reviewer_long_inputs_stay_inside_the_figure(name):
+    fig = style.build(PLANS[name](_probe(name)), DRAWS[name])
+    try:
+        _all_text_inside(fig)
+        assert _overlapping_pairs(fig) == []
+    finally:
+        plt.close(fig)
+
+
+def test_F1_long_group_name_is_drawn_in_full():
+    fig = style.build(plots.plan_f10(_probe("f10")), plots._draw_f10)
+    try:
+        drawn = " ".join(" ".join(t.get_text() for t in fig.axes[0].get_yticklabels()).split())
+        assert " ".join(LONG_GROUP.split()) in drawn
+        assert "(n=120)" in drawn
+    finally:
+        plt.close(fig)
+
+
+def test_F1_text_still_outside_after_layout_raises():
+    def draw(plan, fig):
+        fig.subplots(1, 1)
+        fig.text(-0.02, 0.5, "pushed outside the figure")
+
+    plan = style.Plan(title="short title", population="short population", example=False,
+                      width=style.SINGLE_IN, height=3.0, panels=("miss rate",))
+    with pytest.raises(ValueError, match="still lies outside"):
+        style.build(plan, draw)
+
+
+def test_F1_unbreakable_row_label_raises(tmp_path):
+    frame = _with_frame_value("f5", "cancer_type", "x" * 200)
+    with pytest.raises(ValueError):
+        plots.f5(frame, tmp_path / "f5")
+
+
+# F2: a copy of an EXAMPLE object with example=False is refused; a genuinely different real input is not ---
+
+@pytest.mark.parametrize("name", ["f3", "f6", "f7"])
+def test_F2_deepcopy_of_a_dict_example_with_flag_false_raises(name, tmp_path):
+    data = copy.deepcopy(INPUTS[name])
+    data["example"] = False
+    with pytest.raises(ValueError, match="EXAMPLE"):
+        WRITERS[name](data, tmp_path / name)
+
+
+@pytest.mark.parametrize("name", ["f4", "f5", "f8", "f9", "f10", "f11"])
+def test_F2_deepcopy_of_a_frame_example_with_flag_false_raises(name, tmp_path):
+    frame = copy.deepcopy(INPUTS[name])
+    frame.attrs = {**INPUTS[name].attrs, "example": False}
+    with pytest.raises(ValueError, match="EXAMPLE"):
+        WRITERS[name](frame, tmp_path / name)
+
+
+def test_F2_real_copy_with_a_changed_value_draws_unstamped(tmp_path):
+    real = copy.deepcopy(plots.EXAMPLE_F3)
+    real["example"] = False
+    real["rows"][0]["miss_rate"] = 0.21
+    pdf = plots.f3(real, tmp_path / "real")
+    assert b"EXAMPLE" not in pdf.read_bytes()
+
+
+def test_F2_real_frame_with_a_changed_value_draws_unstamped(tmp_path):
+    real = _with_frame_value("f4", "miss_rate", 0.02)
+    real.attrs = {**plots.EXAMPLE_F4.attrs, "example": False, "title": "A real finding", "population": "real"}
+    pdf = plots.f4(real, tmp_path / "real")
+    assert b"EXAMPLE" not in pdf.read_bytes()
+
+
+# F3: the F6 referral note is pinned to its exact text, so a swapped interval fails ---
+
+def test_F3_f6_referral_note_is_pinned_to_the_exact_text():
+    assert plots.plan_f6(plots.EXAMPLE_F6).notes == (
+        "referral rate: 55% (interval 50% to 60%), n = 120 cancers",
+    )
+
+
+def test_F3_f6_referral_note_follows_its_own_interval():
+    data = copy.deepcopy(plots.EXAMPLE_F6)
+    data.update(referral_rate=0.31, referral_low=0.29, referral_high=0.35, n_pos=45)
+    assert plots.plan_f6(data).notes == ("referral rate: 31% (interval 29% to 35%), n = 45 cancers",)
+
+
+# F5: the rendered gap between the title and the plot is measured and bounded ----------------
+
+GAP_BOUND_IN = 0.20  # inches; the empty band the V4 fix allows between title and plot
+
+
+def _title_gap_in(fig) -> float:
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    titles = [t for t in fig.texts if t.get_fontsize() == style.TITLE_FONT and abs(t.get_position()[1] - 0.995) < 1e-9]
+    assert len(titles) == 1, "expected exactly one title"
+    title_bottom = titles[0].get_window_extent(renderer).y0
+    content_top = max(ax.get_window_extent(renderer).y1 for ax in fig.axes)
+    for t in fig.findobj(Text):
+        if t is titles[0] or not t.get_visible() or not t.get_text().strip():
+            continue
+        y1 = t.get_window_extent(renderer).y1
+        if y1 <= title_bottom:  # text below the title (the EXAMPLE stamp sits beside it and is skipped)
+            content_top = max(content_top, y1)
+    return (title_bottom - content_top) / fig.dpi
+
+
+@pytest.mark.parametrize("name", sorted(PLANS))
+def test_F5_rendered_gap_between_title_and_plot_is_bounded(name):
+    fig = style.build(PLANS[name](INPUTS[name]), DRAWS[name])
+    try:
+        gap = _title_gap_in(fig)
+        assert 0 < gap <= GAP_BOUND_IN, f"{name}: rendered title gap {gap:.3f} in"
+    finally:
+        plt.close(fig)
+
+
+# F6 (pin): NaN and infinity are covered by the match="finite" pins in test_r14_fixes.py ----
+
+# F7: the F6 observed bar lies inside its interval ---------------------------------------------
+
+def test_F7_observed_bar_lies_inside_its_interval():
+    observed = plots.waterfall_bars(plots.EXAMPLE_F6)[-1][1]
+    assert plots.EXAMPLE_F6["observed_low"] <= observed <= plots.EXAMPLE_F6["observed_high"]
+
+
+# F9: every PNG is 300 dpi, read from its pHYs chunk --------------------------------------------
+
+def _png_dpi(path: Path) -> float:
+    data = path.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+    pos = 8
+    while pos < len(data):
+        (length,) = struct.unpack(">I", data[pos:pos + 4])
+        kind = data[pos + 4:pos + 8]
+        if kind == b"pHYs":
+            px, _py, unit = struct.unpack(">IIB", data[pos + 8:pos + 17])
+            assert unit == 1, "pHYs unit must be pixels per metre"
+            return px * 0.0254
+        pos += 12 + length
+    raise AssertionError("PNG has no pHYs chunk")
+
+
+@pytest.mark.parametrize("name", sorted(WRITERS))
+def test_F9_png_is_300_dpi(name, tmp_path):
+    WRITERS[name](INPUTS[name], tmp_path / name)
+    assert abs(_png_dpi(tmp_path / f"{name}.png") - 300) < 1
