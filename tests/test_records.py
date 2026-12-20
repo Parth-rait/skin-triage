@@ -80,6 +80,18 @@ def test_refer_or_monitor_without_score_is_rejected(state):
 
 
 @pytest.mark.parametrize("state", ["REFER", "MONITOR"])
+@pytest.mark.parametrize("threshold", [float("nan"), float("-inf"), float("inf")])
+def test_refer_or_monitor_needs_a_finite_threshold(state, threshold):
+    with pytest.raises(ValidationError):
+        Decision(state=state, score=0.2, reasons=["x"], artifact=_artifact(threshold=threshold))
+
+
+def test_refer_with_finite_threshold_is_accepted():
+    d = Decision(state="REFER", score=0.2, reasons=["x"], artifact=_artifact(threshold=0.1))
+    assert d.state == "REFER"
+
+
+@pytest.mark.parametrize("state", ["REFER", "MONITOR"])
 def test_refer_or_monitor_without_artifact_is_rejected(state):
     with pytest.raises(ValidationError):
         Decision(state=state, score=0.3, reasons=[], artifact=None)
