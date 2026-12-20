@@ -82,12 +82,15 @@ def apply_style() -> None:
 def promised_line(ax, *, vertical: bool = False) -> None:
     """The dashed grey promise line at beta, always labelled 'promised 5%' at beta = 5%."""
     beta = load_study().beta
+    box = {"facecolor": "white", "edgecolor": "none", "pad": 0.5}
     if vertical:
         ax.axvline(beta, ls="--", lw=0.9, color=COLOURS["grey"])
-        ax.text(beta, 0.98, promised_label(), transform=ax.get_xaxis_transform(), ha="left", va="top", fontsize=7)
+        ax.text(beta, 0.98, promised_label(), transform=ax.get_xaxis_transform(), ha="left", va="top",
+                fontsize=7, bbox=box)
     else:
         ax.axhline(beta, ls="--", lw=0.9, color=COLOURS["grey"])
-        ax.text(0.99, beta, promised_label(), transform=ax.get_yaxis_transform(), ha="right", va="bottom", fontsize=7)
+        ax.text(0.99, beta, promised_label(), transform=ax.get_yaxis_transform(), ha="right", va="bottom",
+                fontsize=7, bbox=box)
 
 
 def percent_axis(ax, axis: str = "y") -> None:

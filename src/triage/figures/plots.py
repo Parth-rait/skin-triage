@@ -49,7 +49,7 @@ nan = math.nan
 EXAMPLE_F3 = {
     "example": True,
     "rows": [
-        {"threshold": t, "miss_rate": m, "miss_low": m - 0.03, "miss_high": m + 0.04, "referral_rate": r}
+        {"threshold": t, "miss_rate": m, "miss_low": max(0.0, m - 0.03), "miss_high": m + 0.04, "referral_rate": r}
         for t, m, r in zip(
             [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
             [0.20, 0.15, 0.11, 0.08, 0.06, 0.045, 0.03, 0.02, 0.01],
@@ -385,7 +385,7 @@ def _draw_dots(plan: Plan, fig, *, promise: bool = False, zero_line: bool = Fals
     for y, row in zip(ys, plan.rows):
         if row["kind"] == "refer_all":
             ax_m.text(0.5, y, "refer everyone (no point drawn)", transform=ax_m.get_yaxis_transform(),
-                      ha="center", va="center", fontsize=7)
+                      ha="center", va="center", fontsize=7, bbox={"facecolor": "white", "edgecolor": "none"})
             continue
         k = len(row["points"])
         offsets = [(j - (k - 1) / 2) * 0.25 for j in range(k)]
@@ -445,10 +445,10 @@ def _draw_f6(plan: Plan, fig) -> None:
                 fmt="none", ecolor=COLOURS["text"], capsize=3, lw=1)
     promised_line(ax)
     ax.set_xticks(range(len(plan.bars)))
-    ax.set_xticklabels([b[0] for b in plan.bars], fontsize=7)
+    ax.set_xticklabels([b[0].replace(" ", "\n") for b in plan.bars], fontsize=7)
     percent_axis(ax)
     ax.set_ylabel(plan.panels[0])
-    ax.text(0.99, 0.02, plan.notes[0], transform=ax.transAxes, ha="right", va="bottom", fontsize=7)
+    ax.text(0.01, 0.98, plan.notes[0], transform=ax.transAxes, ha="left", va="top", fontsize=7)
 
 
 def _draw_f7(plan: Plan, fig) -> None:
@@ -467,7 +467,7 @@ def _draw_f7(plan: Plan, fig) -> None:
     percent_axis(ax_r)
     ax_r.set_xticks(list(xs))
     ax_r.set_xticklabels([r["stage"] for r in plan.rows])
-    ax_m.text(0.99, 0.02, plan.notes[0], transform=ax_m.transAxes, ha="right", va="bottom", fontsize=7)
+    ax_m.text(0.01, 0.98, plan.notes[0], transform=ax_m.transAxes, ha="left", va="top", fontsize=7)
 
 
 def _draw_f9(plan: Plan, fig) -> None:
@@ -481,7 +481,8 @@ def _draw_f9(plan: Plan, fig) -> None:
     ax_r.plot(k, [r["referral_rate"] for r in plan.rows], "-o", color=COLOURS["clinical"], ms=3, lw=1)
     for ax in (ax_m, ax_r):
         ax.axvline(n_min, color=COLOURS["grey"], ls=":", lw=0.8)
-    ax_m.text(n_min, 0.98, f"n_min = {n_min}", transform=ax_m.get_xaxis_transform(), ha="left", va="top", fontsize=7)
+    ax_m.text(n_min, 0.98, f"n_min = {n_min}", transform=ax_m.get_xaxis_transform(), ha="left", va="top",
+              fontsize=7, bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.5})
     percent_axis(ax_m)
     percent_axis(ax_r)
     ax_m.set_ylabel(plan.panels[0])
