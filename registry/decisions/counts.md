@@ -115,7 +115,7 @@ Judgement calls to confirm (recorded in the code's mapping tables and the Task 8
 
 # Task 9: duplicates and splits (decision 2026-12-20-09, PROVISIONAL, not yet approved by a human)
 
-Date: 2026-12-20. Owner: Task 9. Status: **implementation done; the two builds are byte-identical (T9.6). Task 9 is not DONE until the leakage-auditor review (R9) is recorded.** Aggregate counts only. No image IDs, lesion IDs or rows are in this section. The split files in `registry/splits/` hold dataset identifiers (ISIC, MILK10k and PAD-UFES-20 IDs, lesion and patient IDs as they appear in those public datasets), and no DDI or MIDAS rows.
+Date: 2026-12-20. Owner: Task 9. Status: **implementation done; the two builds are byte-identical (T9.6). Task 9 is not DONE until the leakage-auditor review (R9) is recorded.** Counts, plus the image IDs of the five MILK10k shared-photograph pairs and of one known look-alike, which a reviewer needs to check them (review-09 repair, below). These are public archive IDs. No rows are in this section. The split files in `registry/splits/` hold dataset identifiers (ISIC, MILK10k and PAD-UFES-20 IDs, lesion, patient and cluster IDs as they appear in those public datasets) and no DDI or MIDAS rows.
 
 Sources: `src/triage/data/dedupe.py` (verified duplicates), `src/triage/data/splits.py` (splits, leak check, build). Every number below is from the job named beside it.
 
@@ -198,6 +198,54 @@ Verified matches to ISIC 2019 removed **0** MILK10k cancers beyond those already
 | Source split (ISIC 2019) | train 17,570; calib 3,943; test 3,811 (total 25,324; 7 ISIC images excluded: 1 atypical, 2 collision, 4 contradictory) |
 | Target draw 0 | MILK10k pool 4,330, test 4,372, unsplit 1,718 (shares a duplicate cluster with ISIC 2019); PAD-UFES-20 pool 1,115, test 1,157 |
 | Leak check | passed for the source split and for all 200 target draws of MILK10k and PAD-UFES-20 (job 23282 and 23283) |
-| T9.6 (decision 01) | Final builds: A (job 23296, `…/derived/task9-build-A-r2/`) and B (job 23297, `…/derived/task9-build-B-r2/`) give identical sha256 for all seven files (`registry/splits/SHA256SUMS.txt`). The four split files and the two count tables are byte-identical to the earlier builds (jobs 23282 and 23283). Only `build_report.json` changed, to add the SSIM sweep |
+| T9.6 (decision 01) | Current builds (review-09 repair): A (job 23363) and B (job 23364) give identical sha256 for all seven files (`registry/splits/SHA256SUMS.txt`). Earlier builds 23296 and 23297 are superseded (they had no `cluster_id` column). See the review-09 repair section for what changed |
 | SSIM sweep (in `build_report.json`, job 23296) | Cross-lesion pairs 2,084; passing SSIM at 0.90 / 0.93 / 0.95 / 0.96: 55 / 43 / 40 / 39; median 0.7422; 95th percentile 0.8697 |
 | Seed | 0 (`configs/study.yaml` `seeds[0]`) |
+
+## Review-09 repair (cycle 1, 2026-12-21)
+
+Source: `registry/decisions/review-09.md` (R9 audit at 4aee794; orchestrator arbitration jobs 23350 to 23352). Changes: O1, F2, F3, F5, F7, F8 and this section (F1, F6). Decision 09 is still provisional.
+
+### Current builds
+
+- Builds A (job 23363) and B (job 23364), run at the same time from the same commit (86ae74c). `SHA256SUMS` identical for all seven files. Evidence sha256 `bb229ae4…f725e5` (unchanged, jobs 23275 and 23278).
+- Split files now have a `cluster_id` column (O1). Membership is unchanged: for the ISIC source split and both draw-0 files, every row keeps its previous `group` and `split` (checked row by row against the 4aee794 files: 25,324, 8,702 and 2,272 rows, none differs).
+- Because the canonical bytes now include `cluster_id`, `target_draws.sha256` changed for every draw. Draw 0 membership is verified unchanged. Draws 1 to 199 were not re-compared row by row.
+- sha256 (registry/splits/SHA256SUMS.txt): `isic2019_source_seed0.csv` `ad227090…c3f`; `milk10k_target_draw0.csv` `1902f2d9…a4`; `padufes20_target_draw0.csv` `43748cb8…d34`; `target_draws.sha256` `6a197753…b19`; `build_report.json` `e4a373b9…cc28`. The F1 and F2 tables are byte-identical to the earlier builds.
+
+### F6: the 5 MILK10k pairs that share a photograph (BCC, all pixel-identical)
+
+These are the five BCC cluster merges that explain "5 fewer BCC clusters than lesions" in the H1 table. Each pair is one duplicate cluster, so one photograph is counted once. Source: `check.json` (cluster path `review/r9/check.json`). Lesion IDs are the MILK10k `IL_` IDs.
+
+| Pair | Lesions | Image type (both) |
+|---|---|---|
+| ISIC_0185358 / ISIC_4303795 | IL_1562251 / IL_2734125 | clinical: close-up |
+| ISIC_1599277 / ISIC_3846189 | IL_9590648 / IL_2812139 | clinical: close-up |
+| ISIC_1643848 / ISIC_6221334 | IL_5835237 / IL_1808002 | dermoscopic |
+| ISIC_2252215 / ISIC_9766600 | IL_6365837 / IL_2779245 | dermoscopic |
+| ISIC_4823638 / ISIC_5997076 | IL_9247349 / IL_6755192 | dermoscopic |
+
+Two clinical and three dermoscopic pairs. Each lesion ID is different; the photograph is the same.
+
+### F1: a known look-alike that is not linked (ISIC_0062849 / ISIC_0063077)
+
+- The pair sits in different ISIC source splits (calibration and train). It is **not** a verified duplicate and is **not** linked. The rule stands (decision 09).
+- Evidence (review-09, arbitration job 23352): a fine-texture (high-pass) correlation of 0.846 at the best of 8 orientations, with shifts allowed. For 300 cross-lesion look-alikes the same statistic is 0.03 to 0.86 (99th percentile 0.79). For 23 known cross-lesion copies it is 0.79 to 1.00 (median 1.00).
+- The ISIC metadata differ for the two images (age, sex and anatomical site; values in review-09).
+- Both images loosely match a cluster of other ISIC images (ISIC_0065845, ISIC_0058423 and others) at SSIM 0.93 to 0.95. This looks like a family of near-featureless crops, not one copied photograph.
+- The auditor found 7 further pairs that the build does not link. Each lies within a single lesion, so none is a leak.
+
+### F2: the two ISIC lesion keys define the same lesions (real test, `test_f2_isic_metadata_and_api_lesion_keys_define_the_same_lesions`)
+
+- Rows with both keys: 11,847. Each metadata lesion maps to exactly one API lesion, and each API lesion to exactly one metadata lesion.
+- 417 rows have only the API lesion ID. No row has only the metadata ID.
+- Neither key crosses the committed ISIC source split.
+- The auditor's "22,431 disagree" compared two naming schemes, not two groupings (review-09).
+
+### O1, F5, F7, F8 (code)
+
+- **O1:** `cluster_id` is a canonical split column. Test: two PAD rows of one patient can have different clusters in one group.
+- **F5:** dataset names must match exactly one of `isic2019, milk10k, padufes20, fitzpatrick17k, midas, ddi`. Unknown, mis-cased or padded names raise before any split or leak decision, in `assign_groups`, `make_source_split`, `make_target_split` and `assert_no_leakage`. The test covers `DDI`, `ddi `, ` midas`, `MIDAS`, `Milk10k`, `isic2019 `, `pad` and the empty string.
+- **F7:** the cross-dataset branch is `_check_cross_dataset`, a second line behind the group check. A unit test calls it directly on a frame built to bypass the group check.
+- **F8:** `slurm/task9_span_check.sh` now uses relative `--output` and `--error` paths. No personal path is in the task 9 code.
+- **Open point (F5):** the review asks that `midas` be rejected in a non-test split "where not allowed". No rule in plan 6.1 or decision 09 makes MIDAS test-only. Only DDI is test-only. MIDAS is recognised as a known name and is allowed in target splits as before. Needs a human decision if MIDAS must be test-only.
