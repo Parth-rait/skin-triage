@@ -53,7 +53,9 @@ USABLE = ("all", "train_only")
 LABELLED = ("all", "train_only")
 SOURCE_CUTS = (0.70, 0.85)  # cumulative: train, calib, test
 TARGET_POOL = 0.50
-CANON_COLUMNS = ("dataset", "image_id", "lesion_id", "patient_id", "group", "split")
+KNOWN_DATASETS = ("isic2019", "milk10k", "padufes20", "fitzpatrick17k", "midas", "ddi")
+# cluster_id is the duplicate cluster (decision 09 ruling 4); group is the split unit (PAD: patient).
+CANON_COLUMNS = ("dataset", "image_id", "lesion_id", "patient_id", "group", "cluster_id", "split")
 REQUIRED_COLUMNS = (
     "dataset", "image_id", "lesion_id", "patient_id", "phash", "subtype", "confirmed", "usable_for",
     "exclude_reason",
@@ -80,6 +82,7 @@ def assign_groups(df: pd.DataFrame, evidence: pd.DataFrame) -> pd.DataFrame:
     missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
     if missing:
         raise ValueError(f"assign_groups: missing columns {missing}")
+    check_dataset_names(df)
     clusters = find_duplicates(df, evidence)
     work = df.merge(clusters, on=["dataset", "image_id"], how="left", validate="one_to_one")
     work = work.sort_values(["dataset", "image_id"], kind="stable").reset_index(drop=True)
@@ -234,6 +237,7 @@ def _assign_strata(grouped: pd.DataFrame, rng: np.random.Generator, cuts: list[s
 
 def make_source_split(df: pd.DataFrame, seed: int) -> pd.Series:
     """ISIC 2019 source split: train / calib / test by group, stratified by (subtype, confirmed)."""
+    check_dataset_names(df)
     if (df["dataset"] != SOURCE_DATASET).any():
         raise ValueError("make_source_split takes ISIC 2019 rows only")
     usable = df["usable_for"].isin(USABLE).to_numpy()
@@ -250,12 +254,9 @@ def make_source_split(df: pd.DataFrame, seed: int) -> pd.Series:
 
 def make_target_split(df: pd.DataFrame, draw: int) -> pd.Series:
     """Target split for one draw: pool / test by group. ISIC rows and shared groups get None."""
+    check_dataset_names(df)
     if (df["dataset"] == DDI).any():
         raise LeakageError("DDI is test only and is never split (plan 6.1)")
-    known = set(TARGET_DATASETS) | {SOURCE_DATASET}
-    unknown = sorted(set(df["dataset"]) - known)
-    if unknown:
-        raise ValueError(f"make_target_split: unknown dataset {unknown}; map it first")
     out = pd.Series([None] * len(df), index=df.index, dtype=object)
     isic_groups = set(df.loc[df["dataset"] == SOURCE_DATASET, "group"])
     target_rows = (df["dataset"] != SOURCE_DATASET).to_numpy()
@@ -272,16 +273,26 @@ def make_target_split(df: pd.DataFrame, draw: int) -> pd.Series:
     return out
 
 
+def check_dataset_names(df: pd.DataFrame) -> None:
+    """Every dataset name must be exactly one of KNOWN_DATASETS. Matching is exact: no case folding, no
+    stripping. Raises before any split or leak decision (review-09 F5)."""
+    names = {v if isinstance(v, str) else repr(v) for v in df["dataset"].tolist()}
+    unknown = sorted(n for n in names if n not in KNOWN_DATASETS)
+    if unknown:
+        raise ValueError(f"unknown dataset name(s) {unknown!r}; known names are {list(KNOWN_DATASETS)}, "
+                         "matched exactly")
+
+
 def _check_cross_dataset(assigned: pd.DataFrame) -> None:
-    raise NotImplementedError("review-09 repair red: _check_cross_dataset")
-
-
-def prepare_split_inputs(raw_root: Path, hashes_csv: Path, evidence_csv: Path, seed: int):
-    raise NotImplementedError("review-09 repair red: prepare_split_inputs")
-
-
-def split_file_bytes(df: pd.DataFrame, source: pd.Series, target0: pd.Series) -> dict:
-    raise NotImplementedError("review-09 repair red: split_file_bytes")
+    """Second line behind the group check (review-09 F7). A group that contains an ISIC 2019 row and a row of
+    any target dataset is a cross-dataset duplicate. The group check catches this first in
+    assert_no_leakage, because source and target split names never coincide. This function is called on
+    its own by a test, so the branch is still exercised if the group check changes."""
+    sets = assigned.groupby("group")["dataset"].agg(lambda s: set(s))
+    crossing = [g for g, ds in sets.items() if SOURCE_DATASET in ds and (ds - {SOURCE_DATASET})]
+    if crossing:
+        raise LeakageError(
+            f"cross-dataset duplicate: {len(crossing)} groups span ISIC 2019 and a target, e.g. {crossing[0]!r}")
 
 
 def assert_no_leakage(splits: pd.DataFrame) -> None:
@@ -289,11 +300,15 @@ def assert_no_leakage(splits: pd.DataFrame) -> None:
 
     ISIC 2019 patients are exempt from the patient check only (decision 09, ruling 6). Their lesions and
     duplicate clusters are still checked, and `isic_patient_span` reports them.
+    The cross-dataset branch (`_check_cross_dataset`) is a second line behind the group check, which already
+    rejects a group in two splits.
+    Dataset names are checked first, exactly (review-09 F5).
     """
     needed = ("dataset", "image_id", "lesion_id", "patient_id", "group", "split")
     missing = [c for c in needed if c not in splits.columns]
     if missing:
         raise ValueError(f"assert_no_leakage: missing columns {missing}")
+    check_dataset_names(splits)
     df = splits
     ddi = df[df["dataset"] == DDI]
     outside = ddi[ddi["split"].map(lambda s: _missing(s) or s != "test").astype(bool)]
@@ -313,11 +328,7 @@ def assert_no_leakage(splits: pd.DataFrame) -> None:
         if len(bad):
             raise LeakageError(f"{label} in two splits: {len(bad)} cases, e.g. {bad.index[0]!r}")
 
-    sets = assigned.groupby("group")["dataset"].agg(lambda s: set(s))
-    crossing = [g for g, ds in sets.items() if SOURCE_DATASET in ds and (ds - {SOURCE_DATASET})]
-    if crossing:
-        raise LeakageError(
-            f"cross-dataset duplicate: {len(crossing)} groups span ISIC 2019 and a target, e.g. {crossing[0]!r}")
+    _check_cross_dataset(assigned)
 
 
 def isic_patient_span(splits: pd.DataFrame) -> dict:
@@ -512,6 +523,30 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def prepare_split_inputs(raw_root: Path, hashes_csv: Path, evidence_csv: Path, seed: int):
+    """The frame, the ISIC source split and target draw 0, computed as the build computes them.
+    Used by the real F3 test, which compares the bytes with the committed sha256 (review-09 F3)."""
+    raw = load_all(raw_root, hashes_csv)
+    evidence = read_evidence(evidence_csv)
+    df, _ = mark_contradictions(assign_groups(raw, evidence), evidence)
+    isic = df["dataset"] == SOURCE_DATASET
+    source = make_source_split(df[isic], seed).reindex(df.index)
+    target0 = make_target_split(df, 0)
+    return df, source, target0
+
+
+def split_file_bytes(df: pd.DataFrame, source: pd.Series, target0: pd.Series, seed: int) -> dict[str, bytes]:
+    """Canonical bytes of the three split files the registry commits (ISIC source; MILK10k and PAD draw 0)."""
+    isic_out = df.assign(split=source)[df["dataset"] == SOURCE_DATASET]
+    isic_out = isic_out[isic_out["split"].notna()]
+    out = {f"isic2019_source_seed{seed}.csv": canonical_csv(isic_out)}
+    for dataset in TARGET_BUILD:
+        sub = df.assign(split=target0)
+        sub = sub[(sub["dataset"] == dataset) & sub["split"].notna()]
+        out[f"{dataset}_target_draw0.csv"] = canonical_csv(sub)
+    return out
+
+
 def build(raw_root: Path, hashes_csv: Path, evidence_csv: Path, out_dir: Path, seed: int) -> dict:
     """Build every split file, count table and draw hash into out_dir. Returns the report dictionary."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -581,13 +616,8 @@ def build(raw_root: Path, hashes_csv: Path, evidence_csv: Path, out_dir: Path, s
         tmp.replace(path)
         written[name] = sha256_bytes(data)
 
-    isic_out = df.assign(split=source)[df["dataset"] == SOURCE_DATASET]
-    isic_out = isic_out[isic_out["split"].notna()]
-    write(f"isic2019_source_seed{seed}.csv", canonical_csv(isic_out))
-    for dataset in TARGET_BUILD:
-        sub = df.assign(split=target0)
-        sub = sub[(sub["dataset"] == dataset) & sub["split"].notna()]
-        write(f"{dataset}_target_draw0.csv", canonical_csv(sub))
+    for name, data in split_file_bytes(df, source, target0, seed).items():
+        write(name, data)
 
     draw_lines: list[str] = []
     for dataset in TARGET_BUILD:

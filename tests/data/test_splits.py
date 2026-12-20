@@ -788,17 +788,16 @@ def test_f3_real_rebuild_of_source_and_target_draw0_matches_committed_sha256() -
     evidence_sha = hashlib.sha256((PERSIST / "verified_pairs.csv").read_bytes()).hexdigest()
     assert evidence_sha == report["evidence"]["file_sha256"], "persisted evidence is not the build's evidence"
     sums = _sums()
-    for name, data in split_file_bytes(df, source, target0).items():
+    for name, data in split_file_bytes(df, source, target0, seed=0).items():
         assert hashlib.sha256(data).hexdigest() == sums[name], f"{name} does not rebuild to the committed sha256"
 
 
 @pytest.mark.real
 def test_f3_changed_seed_root_is_caught_by_the_rebuild(monkeypatch) -> None:
-    df, _, _ = _real_prepared()
+    df, source, _ = _real_prepared()
     sums = _sums()
     monkeypatch.setattr(splits, "SEED_ROOT", splits.SEED_ROOT + 1)
-    changed = split_file_bytes(df, pd.Series(dtype=object, index=df.index),
-                               make_target_split(df, 0))
+    changed = split_file_bytes(df, source, make_target_split(df, 0), seed=0)
     assert hashlib.sha256(changed["milk10k_target_draw0.csv"]).hexdigest() != sums["milk10k_target_draw0.csv"], \
         "a changed SEED_ROOT must change the draw-0 file, so the real check would fail"
 

@@ -5,8 +5,8 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --time=00:30:00
-#SBATCH --output=/home/parth.rait.pg26/skin-triage-run/task9/logs/%x-%j.out
-#SBATCH --error=/home/parth.rait.pg26/skin-triage-run/task9/logs/%x-%j.err
+#SBATCH --output=logs/%x-%j.out
+#SBATCH --error=logs/%x-%j.err
 # Task 9 diagnostic (decision 2026-12-20-09, ruling 6; counts.md Task 9). Aggregate numbers only, no IDs.
 #   1. ISIC patient span under the build's groups, and under lesion-only groups (the plan's rule A),
 #      with and without the contradictory exclusions.
