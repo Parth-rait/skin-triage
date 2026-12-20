@@ -37,3 +37,23 @@
 - **L4** F8 has no n_min rule. **Ruling:** apply it. A row whose cancer group has fewer than n_min cancers has a refer-all threshold, so it is drawn as "refer everyone (no comparison)" with no point.
 - **L5** Light dermoscopy blue has low contrast (2.06:1). The colours are fixed by plan 7.1 and do not change. **Fix:** add secondary encoding, a different marker shape for dermoscopy and for clinical, so identity never rests on colour alone.
 - **L6** An EXAMPLE_* object passed with example=False draws unstamped. **Fix:** raise when one of the module's EXAMPLE_* objects arrives with example=False. The T14.5 real-result test builds its own copy.
+
+## Cycle 1 (a6baf7b): fixes green; orchestrator visual check found layout issues
+- **Implementer:**
+  - Red job 23251: 37 failed, 44 passed.
+  - Job 23252 failed (a tick label crossed the edge by 26 px); fixed.
+  - Final job 23254: figures 278 passed; make test 587 passed; check_tracked 114 files; COMPLETED 0:0.
+- **Orchestrator visual check.** The orchestrator viewed all nine **EXAMPLE** PNGs from job 23254. These are invented data, not patient images. It found:
+  - **V1 F4:** the panel note "200 repeated calibrations" overlaps the "promised 5%" label (text collision). The miss-rate histogram bins do not line up with the discrete grid of k/n values, so gaps are uneven. **Fix:** place the note so it cannot collide with the promise label, and add a bounding-box test that no two text artists overlap in any figure. Align the bins to steps of 1/n_cancers.
+  - **V2 F5 and F10:** "refer everyone" rows leave the referral panel empty, but refer everyone means 100% referral. **Fix:** draw a referral entry for those rows, "100% (refer everyone)", as text at 100% or a marker with no interval because it is exact, and test it. In F5 the dashed promise line also runs through the "refer everyone" text. **Fix:** draw the line behind the text and give the text a white background box, or place the text clear of the line. The text-overlap test covers this.
+  - **V3 F8:** the x-axis "difference in miss rate" does not name the contrast. **Fix:** add a required input `contrast` (for example "clinical − dermoscopy") and print it in the axis label. Missing raises.
+  - **V4 (low):** a large empty band sits between the title and the plot in most figures. **Fix:** tighten the reserve, keeping the bounding-box tests green.
+- **No problems seen:**
+  - no dual axes;
+  - the colours match 7.1;
+  - the dashes are only the promise line;
+  - n is shown per group;
+  - the n_min rule is visible in F5 and F10;
+  - the F6 waterfall arithmetic reads correctly (5.0 → −0.4 → +1.2 → +2.1 → 7.9);
+  - the EXAMPLE stamp and population footer are on every figure.
+- Still needed after these fixes: the agent re-review, then the **human printed-size look**.
