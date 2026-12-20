@@ -14,6 +14,7 @@ from triage.data.download import (
     AccessPendingError,
     ChecksumError,
     DatasetsConfig,
+    DownloadError,
     LicenceError,
     RawMissingError,
     api_metadata_rows,
@@ -298,7 +299,7 @@ def test_diagnosis_fields_are_carried_raw_not_harmonised():
 
 
 def test_duplicate_isic_id_raises():
-    with pytest.raises(ValueError):
+    with pytest.raises(DownloadError):
         api_metadata_rows([_rec("ISIC_0000020"), _rec("ISIC_0000020")], 425, ("CC-BY-NC",))
 
 
