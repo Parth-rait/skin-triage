@@ -126,12 +126,30 @@ def _is_missing(value: Any) -> bool:
     return value is None or (not isinstance(value, str) and bool(pd.isna(value)))
 
 
-def find_duplicates(df: pd.DataFrame, threshold: int = HAMMING_THRESHOLD) -> pd.DataFrame:
+SSIM_THRESHOLD = 0.96
+MAX_LESIONS_PER_CLUSTER = 5
+EVIDENCE_COLUMNS = ("dataset_a", "image_id_a", "dataset_b", "image_id_b", "hamming", "ssim", "pixel_identical")
+
+
+def grey_grid(data: bytes) -> np.ndarray:
+    raise NotImplementedError("Task 9 red: grey_grid")
+
+
+def ssim_full(x: np.ndarray, y: np.ndarray) -> float:
+    raise NotImplementedError("Task 9 red: ssim_full")
+
+
+def verify_pair(data_a: bytes, data_b: bytes) -> dict[str, Any]:
+    raise NotImplementedError("Task 9 red: verify_pair")
+
+
+def find_duplicates(df: pd.DataFrame, evidence: pd.DataFrame, threshold: int = HAMMING_THRESHOLD) -> pd.DataFrame:
     """Duplicate clusters over every dataset. Returns one row per image: dataset, image_id, cluster_id.
 
     Links: the same non-empty lesion_id (any dataset), and a pHash within `threshold` bits (any dataset).
     Rows are keyed by (dataset, image_id); a repeated key raises. A missing pHash raises.
     """
+    raise NotImplementedError("Task 9 red: find_duplicates with evidence")
     missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
     if missing:
         raise ValueError(f"find_duplicates: missing columns {missing}")

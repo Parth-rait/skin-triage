@@ -1,8 +1,9 @@
-"""Task 9 tests: duplicates, splits and leak checks (plan Task 9, decisions 07 and 08).
+"""Task 9 tests: duplicates, splits and leak checks (plan Task 9, decisions 07, 08 and 09).
 
 T9.1 lesion stays in one split; T9.2 (real) MILK/ISIC lesion overlap and the H1 cancer count;
-T9.3 resaved JPEG is found; T9.4 planted leaks raise; T9.5 DDI outside test raises;
-T9.6 same seed gives the same bytes. Synthetic frames only, except the `real` test.
+T9.3 a resaved JPEG is found, end to end through verify_pair and find_duplicates; T9.4 planted leaks
+raise, including on the committed split files; T9.5 DDI outside test raises; T9.6 same seed gives
+the same bytes. Synthetic frames unless marked `real`.
 """
 
 from __future__ import annotations
@@ -18,16 +19,32 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-from triage.data import dedupe, splits
-from triage.data.dedupe import HAMMING_THRESHOLD, find_duplicates, hamming, near_pairs, phash_bytes
+from triage.data import dedupe
+from triage.data.dedupe import (
+    EVIDENCE_COLUMNS,
+    HAMMING_THRESHOLD,
+    MAX_LESIONS_PER_CLUSTER,
+    SSIM_THRESHOLD,
+    find_duplicates,
+    grey_grid,
+    hamming,
+    near_pairs,
+    phash_bytes,
+    ssim_full,
+    verify_pair,
+)
 from triage.data.labels import harmonise
 from triage.data.splits import (
     LeakageError,
     assert_no_leakage,
     assign_groups,
+    calibration_counts,
     canonical_csv,
+    h1_counts,
+    isic_patient_span,
     make_source_split,
     make_target_split,
+    mark_contradictions,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -60,12 +77,30 @@ def _img(
         "subtype": subtype,
         "confirmed": confirmed,
         "usable_for": usable,
+        "exclude_reason": "collision" if usable == "excluded" else None,
         "phash": _distinct_hash(image_id) if phash is None else int(phash),
     }
 
 
 def _frame(rows: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
+
+
+def _evidence(df: pd.DataFrame, pairs: list[tuple]) -> pd.DataFrame:
+    """Evidence rows for (dataset_a, id_a, dataset_b, id_b, ssim, pixel_identical). Hamming comes from df."""
+    ph = {(r.dataset, r.image_id): int(r.phash) for r in df.itertuples()}
+    rows = []
+    for da, ia, db, ib, value, pixel in pairs:
+        rows.append({
+            "dataset_a": da, "image_id_a": ia, "dataset_b": db, "image_id_b": ib,
+            "hamming": hamming(ph[(da, ia)], ph[(db, ib)]), "ssim": float(value),
+            "pixel_identical": bool(pixel),
+        })
+    return pd.DataFrame(rows, columns=list(EVIDENCE_COLUMNS))
+
+
+def _no_evidence() -> pd.DataFrame:
+    return pd.DataFrame(columns=list(EVIDENCE_COLUMNS))
 
 
 def _sf(rows: list[dict]) -> pd.DataFrame:
@@ -80,12 +115,18 @@ def _photo(seed: int, size: tuple[int, int] = (640, 480)) -> Image.Image:
     return Image.fromarray(coarse).resize(size, Image.Resampling.BICUBIC)
 
 
+def _jpeg_bytes(img: Image.Image, quality: int = 95) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=quality)
+    return buf.getvalue()
+
+
 # ---- T9.1 -----------------------------------------------------------------------------
 
 def test_t9_1_lesion_with_three_photos_stays_in_one_split() -> None:
     rows = [_img(f"ISIC_L{i}", lesion="LES1", subtype="MEL", confirmed=True) for i in range(3)]
     rows += [_img(f"ISIC_N{i}", subtype="NONE") for i in range(300)]
-    df = assign_groups(_frame(rows))
+    df = assign_groups(_frame(rows), _no_evidence())
     split = make_source_split(df, seed=0)
     lesion_rows = df["lesion_id"] == "LES1"
     assert split[lesion_rows].notna().all()
@@ -95,7 +136,7 @@ def test_t9_1_lesion_with_three_photos_stays_in_one_split() -> None:
 def test_t9_1_target_lesion_with_three_photos_stays_in_one_split() -> None:
     rows = [_img(f"MIL_{i}", dataset="milk10k", lesion="IL_1", subtype="BCC", confirmed=True) for i in range(3)]
     rows += [_img(f"MIL_N{i}", dataset="milk10k", subtype="NONE") for i in range(200)]
-    df = assign_groups(_frame(rows))
+    df = assign_groups(_frame(rows), _no_evidence())
     split = make_target_split(df, draw=0)
     lesion_rows = df["lesion_id"] == "IL_1"
     assert split[lesion_rows].notna().all()
@@ -105,7 +146,7 @@ def test_t9_1_target_lesion_with_three_photos_stays_in_one_split() -> None:
 def test_source_split_is_70_15_15_by_lesion_and_stratified() -> None:
     rows = [_img(f"ISIC_M{i}", subtype="MEL", confirmed=True) for i in range(400)]
     rows += [_img(f"ISIC_B{i}", subtype="NONE") for i in range(400)]
-    df = assign_groups(_frame(rows))
+    df = assign_groups(_frame(rows), _no_evidence())
     split = make_source_split(df, seed=0)
     for subtype in ("MEL", "NONE"):
         sub = split[df["subtype"] == subtype]
@@ -118,52 +159,98 @@ def test_source_split_is_70_15_15_by_lesion_and_stratified() -> None:
 def test_source_split_includes_ak_and_leaves_excluded_rows_unsplit() -> None:
     rows = [_img(f"ISIC_A{i}", subtype="AK", usable="train_only") for i in range(20)]
     rows += [_img("ISIC_X1", subtype="NONE", usable="excluded")]
-    df = assign_groups(_frame(rows))
+    df = assign_groups(_frame(rows), _no_evidence())
     split = make_source_split(df, seed=0)
     assert len(split) == len(df)
     assert split[df["usable_for"] == "train_only"].notna().all()
     assert split[df["usable_for"] == "excluded"].isna().all()
 
 
-def test_source_group_with_conflicting_subtypes_raises_and_counts() -> None:
-    same = _distinct_hash("same photo")
-    rows = [_img("ISIC_C1", subtype="MEL", confirmed=True, phash=same),
-            _img("ISIC_C2", subtype="NONE", phash=same)]
-    df = assign_groups(_frame(rows))
+def test_source_group_with_conflicting_subtypes_raises() -> None:
+    # Two different labels for one lesion ID: the lesion link joins them, so the group conflicts.
+    rows = [_img("ISIC_C1", subtype="MEL", confirmed=True, lesion="LX"),
+            _img("ISIC_C2", subtype="NONE", lesion="LX")]
+    df = assign_groups(_frame(rows), _no_evidence())
     with pytest.raises(ValueError, match="conflicting subtypes"):
         make_source_split(df, seed=0)
 
 
-# ---- T9.3 and false-match rate -------------------------------------------------------------
+# ---- T9.3 and the verified-duplicate rule (decision 09) ------------------------------------
 
 def test_t9_3_resaved_smaller_jpeg_is_found() -> None:
     original = _photo(1)
-    full = io.BytesIO()
-    original.save(full, format="JPEG", quality=95)
-    small = io.BytesIO()
-    original.resize((320, 240), Image.Resampling.LANCZOS).save(small, format="JPEG", quality=60)
-    d = hamming(phash_bytes(full.getvalue()), phash_bytes(small.getvalue()))
-    assert d <= HAMMING_THRESHOLD, f"resaved JPEG is {d} bits away, threshold {HAMMING_THRESHOLD}"
+    full = _jpeg_bytes(original, 95)
+    small_img = original.resize((320, 240), Image.Resampling.LANCZOS)
+    small = _jpeg_bytes(small_img, 60)
+    verdict = verify_pair(full, small)  # real pixels: hash distance, SSIM, pixel identity
+    assert verdict["hamming"] <= HAMMING_THRESHOLD, verdict
+    assert verdict["ssim"] >= SSIM_THRESHOLD, verdict
 
-    rows = [_img("ISIC_FULL", phash=phash_bytes(full.getvalue())),
-            _img("ISIC_SMALL", phash=phash_bytes(small.getvalue()))]
-    clusters = find_duplicates(_frame(rows))
+    rows = [_img("ISIC_FULL", phash=phash_bytes(full)), _img("ISIC_SMALL", phash=phash_bytes(small))]
+    df = _frame(rows)
+    evidence = pd.DataFrame([{
+        "dataset_a": "isic2019", "image_id_a": "ISIC_FULL", "dataset_b": "isic2019", "image_id_b": "ISIC_SMALL",
+        **verdict,
+    }], columns=list(EVIDENCE_COLUMNS))
+    clusters = find_duplicates(df, evidence)
     assert clusters["cluster_id"].nunique() == 1
 
 
-def test_false_match_rate_on_distinct_images_is_zero_at_threshold() -> None:
-    # 200 distinct synthetic photos: 19,900 pairs. The threshold must give no false match.
-    hashes = np.array([phash_bytes(_jpeg_bytes(_photo(seed, (256, 192)))) for seed in range(200)],
-                      dtype=np.uint64)
-    pairs = near_pairs(hashes, HAMMING_THRESHOLD)
-    assert len(pairs) == 0, f"{len(pairs)} distinct pairs within threshold {HAMMING_THRESHOLD}"
-    assert len(hashes) * (len(hashes) - 1) // 2 == 19900
+def test_hash_match_without_ssim_evidence_raises() -> None:
+    same = _distinct_hash("same photo")
+    df = _frame([_img("ISIC_H1", phash=same), _img("ISIC_H2", phash=same)])
+    with pytest.raises(ValueError, match="no SSIM evidence"):
+        find_duplicates(df, _no_evidence())
 
 
-def _jpeg_bytes(img: Image.Image) -> bytes:
-    buf = io.BytesIO()
-    img.save(buf, format="JPEG", quality=95)
-    return buf.getvalue()
+def test_evidence_for_a_pair_that_is_not_a_hash_match_raises() -> None:
+    df = _frame([_img("ISIC_F1", phash=0), _img("ISIC_F2", phash=(1 << 64) - 1)])
+    evidence = _evidence(df, [("isic2019", "ISIC_F1", "isic2019", "ISIC_F2", 0.99, True)])
+    with pytest.raises(ValueError, match="not a hash match"):
+        find_duplicates(df, evidence)
+
+
+def test_evidence_hamming_that_disagrees_with_the_hash_raises() -> None:
+    same = _distinct_hash("same photo")
+    df = _frame([_img("ISIC_G1", phash=same), _img("ISIC_G2", phash=same)])
+    evidence = _evidence(df, [("isic2019", "ISIC_G1", "isic2019", "ISIC_G2", 0.99, True)])
+    evidence.loc[0, "hamming"] = 3
+    with pytest.raises(ValueError, match="hamming"):
+        find_duplicates(df, evidence)
+
+
+def test_hash_match_with_low_ssim_is_not_a_duplicate() -> None:
+    same = _distinct_hash("look alike")
+    df = _frame([_img("ISIC_L1", phash=same), _img("ISIC_L2", phash=same)])
+    evidence = _evidence(df, [("isic2019", "ISIC_L1", "isic2019", "ISIC_L2", 0.74, False)])
+    clusters = find_duplicates(df, evidence)
+    assert clusters["cluster_id"].nunique() == 2
+
+
+def test_verified_links_joining_more_than_five_lesions_raise() -> None:
+    assert MAX_LESIONS_PER_CLUSTER == 5
+    same = _distinct_hash("chain")
+    ids = [f"ISIC_C{i}" for i in range(6)]
+    df = _frame([_img(i, phash=same) for i in ids])  # six lesions, one hash, all pairs are near
+    pairs = [("isic2019", a, "isic2019", b, 0.99, True) for k, a in enumerate(ids) for b in ids[k + 1:]]
+    with pytest.raises(ValueError, match="more than 5"):
+        find_duplicates(df, _evidence(df, pairs))
+
+
+def test_five_verified_lesions_are_allowed() -> None:
+    same = _distinct_hash("chain five")
+    ids = [f"ISIC_D{i}" for i in range(5)]
+    df = _frame([_img(i, phash=same) for i in ids])
+    pairs = [("isic2019", a, "isic2019", b, 0.99, True) for k, a in enumerate(ids) for b in ids[k + 1:]]
+    clusters = find_duplicates(df, _evidence(df, pairs))
+    assert clusters["cluster_id"].nunique() == 1
+
+
+def test_ssim_full_is_one_for_identical_and_low_for_unrelated() -> None:
+    a = grey_grid(_jpeg_bytes(_photo(3)))
+    b = grey_grid(_jpeg_bytes(_photo(4)))
+    assert ssim_full(a, a) == pytest.approx(1.0)
+    assert ssim_full(a, b) < SSIM_THRESHOLD
 
 
 def test_components_merge_only_linked_nodes() -> None:
@@ -171,6 +258,70 @@ def test_components_merge_only_linked_nodes() -> None:
     assert labels[0] == labels[1] == labels[2]
     assert labels[3] == labels[4]
     assert labels[0] != labels[3]
+
+
+def test_false_match_rate_on_distinct_images_is_zero_at_threshold() -> None:
+    hashes = np.array([phash_bytes(_jpeg_bytes(_photo(seed, (256, 192)))) for seed in range(200)],
+                      dtype=np.uint64)
+    pairs = near_pairs(hashes, HAMMING_THRESHOLD)
+    assert len(pairs) == 0, f"{len(pairs)} distinct pairs within threshold {HAMMING_THRESHOLD}"
+
+
+# ---- contradictory duplicates (decision 09, ruling 3) --------------------------------------
+
+def test_contradictory_pair_excludes_both_images_and_keeps_labels() -> None:
+    same = _distinct_hash("same pixels two labels")
+    rows = [_img("ISIC_K1", subtype="MEL", confirmed=True, phash=same),
+            _img("ISIC_K2", subtype="BCC", confirmed=True, phash=same)]
+    rows += [_img(f"ISIC_KN{i}", subtype="NONE") for i in range(20)]
+    df = _frame(rows)
+    evidence = _evidence(df, [("isic2019", "ISIC_K1", "isic2019", "ISIC_K2", 1.0, True)])
+    work, pairs = mark_contradictions(assign_groups(df, evidence), evidence)
+    for image in ("ISIC_K1", "ISIC_K2"):
+        row = work[work["image_id"] == image].iloc[0]
+        assert row["usable_for"] == "excluded"
+        assert row["exclude_reason"] == "contradictory_duplicate"
+    assert set(work.loc[work["image_id"] == "ISIC_K1", "subtype"]) == {"MEL"}
+    assert set(work.loc[work["image_id"] == "ISIC_K2", "subtype"]) == {"BCC"}
+    assert len(pairs) == 1
+    split = make_source_split(work, seed=0)
+    assert split[work["image_id"].isin(["ISIC_K1", "ISIC_K2"])].isna().all()
+
+
+def test_consistent_verified_pair_is_not_contradictory() -> None:
+    same = _distinct_hash("same label twice")
+    df = _frame([_img("ISIC_S1", subtype="MEL", confirmed=True, phash=same),
+                 _img("ISIC_S2", subtype="MEL", confirmed=True, phash=same)])
+    evidence = _evidence(df, [("isic2019", "ISIC_S1", "isic2019", "ISIC_S2", 1.0, True)])
+    work, pairs = mark_contradictions(assign_groups(df, evidence), evidence)
+    assert len(pairs) == 0
+    assert (work["usable_for"] == "all").all()
+
+
+def test_pair_with_an_excluded_partner_is_not_contradictory() -> None:
+    # The excluded row's NONE is a placeholder, not a label (decision 09, ruling 3).
+    same = _distinct_hash("collision partner")
+    df = _frame([_img("ISIC_P1", subtype="MEL", confirmed=True, phash=same),
+                 _img("ISIC_P2", subtype="NONE", usable="excluded", phash=same)])
+    evidence = _evidence(df, [("isic2019", "ISIC_P1", "isic2019", "ISIC_P2", 1.0, True)])
+    work, pairs = mark_contradictions(assign_groups(df, evidence), evidence)
+    assert work.loc[work["image_id"] == "ISIC_P1", "usable_for"].iloc[0] == "all"
+    assert len(pairs) == 0
+
+
+# ---- lesion counts use duplicate clusters (ruling 4) --------------------------------------
+
+def test_calibration_counts_one_photo_under_two_lesion_ids_once() -> None:
+    same = _distinct_hash("one photo two lesion ids")
+    rows = [_img("ISIC_Q1", subtype="MEL", confirmed=True, lesion="LQ1", phash=same),
+            _img("ISIC_Q2", subtype="MEL", confirmed=True, lesion="LQ2", phash=same)]
+    rows += [_img(f"ISIC_Q{i}", subtype="NONE") for i in range(3, 60)]
+    df = _frame(rows)
+    evidence = _evidence(df, [("isic2019", "ISIC_Q1", "isic2019", "ISIC_Q2", 1.0, True)])
+    work = assign_groups(df, evidence)
+    source = make_source_split(work, seed=0).reindex(work.index)
+    counts = calibration_counts(work, source)
+    assert counts["MEL"] <= 1
 
 
 # ---- T9.4 planted leaks --------------------------------------------------------------------
@@ -213,6 +364,55 @@ def test_clean_split_frame_passes_leak_check() -> None:
     assert_no_leakage(clean)
 
 
+# ---- ISIC patient exemption (decision 09, ruling 6) -----------------------------------------
+
+def test_isic_patient_in_two_splits_is_not_a_leak_but_is_reported() -> None:
+    frame = _sf([
+        {"dataset": "isic2019", "image_id": "IP1", "lesion_id": "LA", "patient_id": "PAT_I",
+         "group": "G1", "split": "train"},
+        {"dataset": "isic2019", "image_id": "IP2", "lesion_id": "LB", "patient_id": "PAT_I",
+         "group": "G2", "split": "test"},
+    ])
+    assert_no_leakage(frame)
+    span = isic_patient_span(frame)
+    assert span["isic_patients_spanning_splits"] == 1
+    assert span["isic_patients_with_more_than_one_lesion"] == 1
+
+
+@pytest.mark.parametrize("dataset", ["padufes20", "milk10k"])
+def test_patient_in_two_splits_raises_for_non_isic_datasets(dataset: str) -> None:
+    frame = _sf([
+        {"dataset": dataset, "image_id": "NP1", "lesion_id": "LN1", "patient_id": "PAT_N",
+         "group": "G1", "split": "pool"},
+        {"dataset": dataset, "image_id": "NP2", "lesion_id": "LN2", "patient_id": "PAT_N",
+         "group": "G2", "split": "test"},
+    ])
+    with pytest.raises(LeakageError, match="patient"):
+        assert_no_leakage(frame)
+
+
+def test_isic_exemption_does_not_hide_a_lesion_leak() -> None:
+    frame = _sf([
+        {"dataset": "isic2019", "image_id": "EL1", "lesion_id": "LX", "patient_id": "PAT_E",
+         "group": "G1", "split": "train"},
+        {"dataset": "isic2019", "image_id": "EL2", "lesion_id": "LX", "patient_id": "PAT_E",
+         "group": "G1", "split": "test"},
+    ])
+    with pytest.raises(LeakageError, match="lesion"):
+        assert_no_leakage(frame)
+
+
+def test_isic_exemption_does_not_hide_a_duplicate_cluster_leak() -> None:
+    frame = _sf([
+        {"dataset": "isic2019", "image_id": "EC1", "lesion_id": "LY1", "patient_id": "PAT_F",
+         "group": "GX", "split": "train"},
+        {"dataset": "isic2019", "image_id": "EC2", "lesion_id": "LY2", "patient_id": "PAT_G",
+         "group": "GX", "split": "calib"},
+    ])
+    with pytest.raises(LeakageError, match="duplicate cluster"):
+        assert_no_leakage(frame)
+
+
 # ---- T9.5 DDI ------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("split", ["pool", "calib", "train", None])
@@ -228,7 +428,7 @@ def test_t9_5_ddi_in_test_passes() -> None:
 
 
 def test_t9_5_make_target_split_never_splits_ddi() -> None:
-    df = assign_groups(_frame([_img("DDI_1", dataset="ddi", subtype="MEL", confirmed=True)]))
+    df = assign_groups(_frame([_img("DDI_1", dataset="ddi", subtype="MEL", confirmed=True)]), _no_evidence())
     with pytest.raises(LeakageError):
         make_target_split(df, draw=0)
 
@@ -242,7 +442,7 @@ def test_pad_patient_with_two_lesions_stays_in_one_split() -> None:
     ]
     rows += [_img(f"PAT_{i}_1_1.png", dataset="padufes20", lesion=f"PAT_{i}|1", patient=f"PAT_{i}",
                   subtype="NONE") for i in range(2, 80)]
-    df = assign_groups(_frame(rows))
+    df = assign_groups(_frame(rows), _no_evidence())
     split = make_target_split(df, draw=0)
     patient_rows = df["patient_id"] == "PAT_1"
     assert split[patient_rows].nunique() == 1
@@ -253,15 +453,16 @@ def test_fitzpatrick_duplicate_cluster_stays_in_one_split() -> None:
     rows = [_img("md5_a", dataset="fitzpatrick17k", subtype="MEL", phash=same),
             _img("md5_b", dataset="fitzpatrick17k", subtype="MEL", phash=same)]
     rows += [_img(f"md5_n{i}", dataset="fitzpatrick17k", subtype="NONE") for i in range(100)]
-    df = assign_groups(_frame(rows))
-    split = make_target_split(df, draw=0)
-    assert split[df["image_id"].isin(["md5_a", "md5_b"])].nunique() == 1
+    df = _frame(rows)
+    work = assign_groups(df, _evidence(df, [("fitzpatrick17k", "md5_a", "fitzpatrick17k", "md5_b", 1.0, True)]))
+    split = make_target_split(work, draw=0)
+    assert split[work["image_id"].isin(["md5_a", "md5_b"])].nunique() == 1
 
 
 def test_target_split_is_about_half_and_differs_by_draw() -> None:
     rows = [_img(f"MIL_{i}", dataset="milk10k", subtype="BCC" if i % 2 else "NONE",
                  confirmed=bool(i % 2)) for i in range(600)]
-    df = assign_groups(_frame(rows))
+    df = assign_groups(_frame(rows), _no_evidence())
     d0 = make_target_split(df, draw=0)
     assert set(d0.dropna().unique()) == {"pool", "test"}
     assert abs((d0 == "pool").mean() - 0.5) < 0.05
@@ -275,11 +476,12 @@ def test_target_row_sharing_a_cluster_with_isic_is_unsplit_and_passes_leak_check
             _img("IL_7_img", dataset="milk10k", subtype="MEL", confirmed=True, lesion="IL_7", phash=shared)]
     rows += [_img(f"MIL_{i}", dataset="milk10k", subtype="NONE") for i in range(60)]
     rows += [_img(f"ISIC_{i}", subtype="NONE") for i in range(60)]
-    df = assign_groups(_frame(rows))
-    target = make_target_split(df, draw=0)
-    assert target[df["image_id"] == "IL_7_img"].isna().all()
-    source = make_source_split(df[df["dataset"] == "isic2019"], seed=0).reindex(df.index)
-    assert_no_leakage(_combined(df, source, target))
+    df = _frame(rows)
+    work = assign_groups(df, _evidence(df, [("isic2019", "ISIC_S", "milk10k", "IL_7_img", 1.0, True)]))
+    target = make_target_split(work, draw=0)
+    assert target[work["image_id"] == "IL_7_img"].isna().all()
+    source = make_source_split(work[work["dataset"] == "isic2019"], seed=0).reindex(work.index)
+    assert_no_leakage(_combined(work, source, target))
 
 
 def _combined(df: pd.DataFrame, source: pd.Series, target: pd.Series) -> pd.DataFrame:
@@ -289,22 +491,26 @@ def _combined(df: pd.DataFrame, source: pd.Series, target: pd.Series) -> pd.Data
     return out[out["split"].notna()][["dataset", "image_id", "lesion_id", "patient_id", "group", "split"]]
 
 
-# ---- T9.6 seed determinism (in-process part; the two-run cluster check is in the report)
+# ---- H1 counts before and after verified matches (plan 6.1, decision 09 ruling 7) ----------
 
-def test_t9_6_same_seed_gives_same_bytes_and_other_seed_differs() -> None:
-    rows = [_img(f"ISIC_{i}", subtype="MEL" if i % 5 == 0 else "NONE", confirmed=i % 5 == 0)
-            for i in range(500)]
-    df = assign_groups(_frame(rows))
-    first = canonical_csv(df.assign(split=make_source_split(df, seed=0)))
-    again = canonical_csv(df.assign(split=make_source_split(df, seed=0)))
-    other = canonical_csv(df.assign(split=make_source_split(df, seed=1)))
-    assert hashlib.sha256(first).hexdigest() == hashlib.sha256(again).hexdigest()
-    assert first != other
+def test_h1_counts_remove_lesion_overlap_before_and_cluster_overlap_after() -> None:
+    shared_hash = _distinct_hash("milk looks like isic")
+    rows = [_img("ISIC_H", subtype="NONE", lesion="LS1"),
+            _img("MIL_LESION_SHARED", dataset="milk10k", subtype="MEL", confirmed=True, lesion="LS1")]
+    rows += [_img("MIL_CLUSTER", dataset="milk10k", subtype="BCC", confirmed=True, lesion="LS2",
+                  phash=shared_hash),
+             _img("ISIC_CLUSTER", subtype="NONE", lesion="LS3", phash=shared_hash)]
+    rows += [_img("MIL_KEEP", dataset="milk10k", subtype="SCC", confirmed=True, lesion="LS4")]
+    df = _frame(rows)
+    work = assign_groups(df, _evidence(df, [("isic2019", "ISIC_CLUSTER", "milk10k", "MIL_CLUSTER", 1.0, True)]))
+    counts = h1_counts(work)
+    assert counts["before"] == {"MEL": 0, "BCC": 1, "SCC": 1, "total": 2}
+    assert counts["after_clusters"] == {"MEL": 0, "BCC": 0, "SCC": 1, "total": 1}
 
 
 # ---- T9.2 (real, cluster only) --------------------------------------------------------------
 
-RAW = Path(os.environ.get("TRIAGE_RAW", f"/scratch/{os.environ.get('USER', '')}/triage/raw"))
+RAW = Path(os.environ.get("TRIAGE_RAW_ROOT", f"/scratch/{os.environ.get('USER', '')}/triage/raw"))
 
 
 def _api_frame(collection: str) -> pd.DataFrame:
@@ -347,19 +553,74 @@ def test_t9_2_real_milk_lesions_shared_with_isic_leave_h1() -> None:
     assert counts == {"MEL": 216, "BCC": 2427, "SCC": 649}, counts
 
 
-# ---- the committed split files (CI; runs on the real split files once built) -----------------
+# ---- T9.4 on the committed split files (CI; not marked real) --------------------------------
+
+SPLIT_FILES = ["isic2019_source_seed0.csv", "milk10k_target_draw0.csv", "padufes20_target_draw0.csv"]
+
+
+def _committed_frame() -> pd.DataFrame:
+    frames = []
+    for name in SPLIT_FILES:
+        path = SPLITS_DIR / name
+        assert path.exists(), f"missing split file {name}"
+        frames.append(pd.read_csv(path, dtype=str, keep_default_na=False).replace("", None))
+    return pd.concat(frames, ignore_index=True)
+
 
 def test_registry_split_files_pass_leak_check_and_size_limit() -> None:
-    names = ["isic2019_source_seed0.csv", "milk10k_target_draw0.csv", "padufes20_target_draw0.csv"]
-    frames = []
-    for name in names:
+    for name in SPLIT_FILES:
         path = SPLITS_DIR / name
         assert path.exists(), f"missing split file {name}"
         assert path.stat().st_size < 5 * 1024 * 1024, f"{name} is over 5 MB"
-        frames.append(pd.read_csv(path, dtype=str, keep_default_na=False).replace("", None))
-    combined = pd.concat(frames, ignore_index=True)
+    combined = _committed_frame()
     assert not combined["dataset"].isin(["ddi", "midas"]).any(), "DDI or MIDAS rows in a committed split"
     assert_no_leakage(combined)
+
+
+def _plant_lesion(frame: pd.DataFrame) -> pd.DataFrame:
+    isic = frame[(frame["dataset"] == "isic2019") & frame["split"].notna()]
+    counts = isic.groupby("lesion_id").size()
+    lesion = counts[counts > 1].index[0]
+    rows = isic[isic["lesion_id"] == lesion].index
+    out = frame.copy()
+    other = "test" if out.at[rows[0], "split"] != "test" else "train"
+    out.at[rows[0], "split"] = other
+    return out
+
+
+def _plant_patient(frame: pd.DataFrame) -> pd.DataFrame:
+    pad = frame[(frame["dataset"] == "padufes20") & frame["split"].notna()]
+    counts = pad.groupby("patient_id").size()
+    patient = counts[counts > 1].index[0]
+    rows = pad[pad["patient_id"] == patient].index
+    out = frame.copy()
+    out.at[rows[0], "split"] = "pool" if out.at[rows[0], "split"] == "test" else "test"
+    return out
+
+
+def _plant_duplicate(frame: pd.DataFrame) -> pd.DataFrame:
+    isic = frame[(frame["dataset"] == "isic2019") & frame["split"].notna()]
+    a = isic[isic["split"] == "train"].index[0]
+    b = isic[(isic["split"] == "test") & (isic["group"] != isic.at[a, "group"])].index[0]
+    out = frame.copy()
+    out.at[b, "group"] = out.at[a, "group"]
+    return out
+
+
+def _plant_cross_dataset(frame: pd.DataFrame) -> pd.DataFrame:
+    isic = frame[(frame["dataset"] == "isic2019") & frame["split"].notna()]
+    milk = frame[(frame["dataset"] == "milk10k") & frame["split"].notna()]
+    out = frame.copy()
+    out.at[milk.index[0], "group"] = isic.iloc[0]["group"]
+    return out
+
+
+@pytest.mark.parametrize("plant", [_plant_lesion, _plant_patient, _plant_duplicate, _plant_cross_dataset],
+                         ids=["lesion", "patient", "duplicate", "cross_dataset"])
+def test_t9_4_planted_leak_in_committed_files_raises(plant) -> None:
+    planted = plant(_committed_frame())
+    with pytest.raises(LeakageError):
+        assert_no_leakage(planted)
 
 
 def test_registry_sha256sums_match_files() -> None:
@@ -369,3 +630,16 @@ def test_registry_sha256sums_match_files() -> None:
     for digest, name in entries:
         actual = hashlib.sha256((SPLITS_DIR / name).read_bytes()).hexdigest()
         assert actual == digest, f"{name}: recorded {digest}, file {actual}"
+
+
+# ---- T9.6 seed determinism (in-process part; the two-run cluster check is in the report) ---
+
+def test_t9_6_same_seed_gives_same_bytes_and_other_seed_differs() -> None:
+    rows = [_img(f"ISIC_{i}", subtype="MEL" if i % 5 == 0 else "NONE", confirmed=i % 5 == 0)
+            for i in range(500)]
+    df = assign_groups(_frame(rows), _no_evidence())
+    first = canonical_csv(df.assign(split=make_source_split(df, seed=0)))
+    again = canonical_csv(df.assign(split=make_source_split(df, seed=0)))
+    other = canonical_csv(df.assign(split=make_source_split(df, seed=1)))
+    assert hashlib.sha256(first).hexdigest() == hashlib.sha256(again).hexdigest()
+    assert first != other

@@ -47,8 +47,21 @@ def _missing(value) -> bool:
     return value is None or (not isinstance(value, str) and bool(pd.isna(value)))
 
 
-def assign_groups(df: pd.DataFrame) -> pd.DataFrame:
+def mark_contradictions(df: pd.DataFrame, evidence: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    raise NotImplementedError("Task 9 red: mark_contradictions")
+
+
+def isic_patient_span(splits: pd.DataFrame) -> dict:
+    raise NotImplementedError("Task 9 red: isic_patient_span")
+
+
+def h1_counts(df: pd.DataFrame) -> dict:
+    raise NotImplementedError("Task 9 red: h1_counts")
+
+
+def assign_groups(df: pd.DataFrame, evidence: pd.DataFrame) -> pd.DataFrame:
     """Return df sorted by (dataset, image_id) with `cluster_id` and `group` columns added."""
+    raise NotImplementedError("Task 9 red: assign_groups with evidence")
     missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
     if missing:
         raise ValueError(f"assign_groups: missing columns {missing}")
