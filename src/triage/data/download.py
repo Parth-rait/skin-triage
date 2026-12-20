@@ -344,13 +344,33 @@ def load_api_records(spec: DatasetSpec, root: str | Path) -> list[dict]:
     return records
 
 
-def _zip_image_ids(path: Path) -> set[str]:
+_DOWNSAMPLED_SUFFIX = "_downsampled"
+
+
+def image_id_from_member(member: str) -> str:
+    """ISIC id of a zip member. A `_downsampled` copy maps to the same id as the original image.
+
+    The ISIC 2019 training zip holds 2,074 images as `ISIC_xxxxxxx_downsampled.jpg`. Their base ids are
+    the ids in the challenge ground truth and in collection 65, so the copy is the same image, resized.
+    """
+    stem = Path(member).stem
+    if stem.endswith(_DOWNSAMPLED_SUFFIX):
+        stem = stem[: -len(_DOWNSAMPLED_SUFFIX)]
+    return stem
+
+
+def zip_image_ids(path: str | Path) -> set[str]:
+    """Image ids in a zip of .jpg members. Two members for one id (original and copy) raise DownloadError."""
+    ids: list[str] = []
     with zipfile.ZipFile(path) as archive:
-        return {
-            Path(n).stem
-            for n in archive.namelist()
-            if not n.endswith("/") and n.lower().endswith((".jpg", ".jpeg"))
-        }
+        for name in archive.namelist():
+            if name.endswith("/") or not name.lower().endswith((".jpg", ".jpeg")):
+                continue
+            ids.append(image_id_from_member(name))
+    repeated = sorted(i for i, count in Counter(ids).items() if count > 1)
+    if repeated:
+        raise DownloadError(f"{path}: {len(repeated)} image ids have more than one member, e.g. {repeated[:3]}")
+    return set(ids)
 
 
 def _tar_info(arcname: str, size: int) -> tarfile.TarInfo:
@@ -379,7 +399,7 @@ def build_tar(spec: DatasetSpec, root: str | Path, out: str | Path) -> str:
     ]
     if spec.api_collection is not None:
         rows = api_metadata_rows(load_api_records(spec, root), spec.api_collection, spec.image_licences)
-        zip_ids = _zip_image_ids(root / spec.api_images_zip)
+        zip_ids = zip_image_ids(root / spec.api_images_zip)
         api_ids = {r["isic_id"] for r in rows}
         if api_ids != zip_ids:
             raise DownloadError(
@@ -515,6 +535,9 @@ def summarise(spec: DatasetSpec, root: str | Path, tar_path: str | Path) -> dict
                     names = archive.namelist()
                     out[f"{key}.image_entries"] = sum(
                         1 for n in names if not n.endswith("/") and n.lower().endswith((".jpg", ".jpeg", ".png"))
+                    )
+                    out[f"{key}.downsampled_copies"] = sum(
+                        1 for n in names if _DOWNSAMPLED_SUFFIX in Path(n).stem
                     )
                     out[f"{key}.nested_zips"] = sum(1 for n in names if n.endswith(".zip"))
                     if "metadata.csv" in names:
