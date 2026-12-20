@@ -118,3 +118,9 @@ Re-run after the GPU job starts: `sbatch slurm/smoke.sh` from `~/skin-triage-run
   - File count **17,011** (limit 30,000).
   - `pip freeze --local` of the test env is **IDENTICAL** to the live env (45 lines each). The live list also matches the pins in `env/requirements-cluster.txt`.
 - **GPU smoke job 23054** (`slurm/smoke.sh`, `gpu:2g.48gb:1`): still **PENDING (Resources)** at 15:39, submitted 15:12. The scheduler estimates a start at 22:27. It was **not** cancelled and **not** run. T3.1, T3.2 (GPU check), T3.3 and nms are therefore **not run**. No other GPU job was submitted.
+
+## /scratch write failure: OSError [Errno 14] Bad address (recurring)
+- **Task 7, job 23211:** `open(out, "wb")` on /scratch (Lustre) raised EFAULT once. The retry in job 23214 succeeded and its output was byte-identical.
+- **Task 9, jobs 23238 and 23241:** writing about 1.2 GB nested PAD zips to /scratch from Python raised EFAULT **at the same point both times**, so this is reproducible, not transient. That supersedes review-07's "transient" reading.
+- **Workaround:** stage large temporary files on node-local `/tmp` with plain chunked writes (Task 9 commit 13c49c4). Final outputs still go to /scratch, but with smaller writes.
+- **Action for the user:** report it to the Plaksha admins, giving the job IDs, the Lustre mount (`192.168.12.1@o2ib`) and the traceback.

@@ -1,0 +1,76 @@
+# Review 14: Task 14 part A (figure toolkit F3–F11)
+
+- **Branch:** `worktree-agent-afa6cd7a0cfb792a3`. **Implementer:** task-implementer (Haiku).
+- **Agent reviewer:** code-reviewer (Haiku, independent). The orchestrator passed it the dataviz skill rules, since reviewer agents cannot load skills.
+- **Human printed-size look (plan "Done when"):** NOT DONE.
+
+## Orchestrator rulings before review (from plan 7.1 and 3.4)
+- Title and population are required inputs; the figure code never invents them.
+- Referral points carry intervals.
+- The fixed colours are tested.
+- matplotlib is declared in pyproject.
+- Implementer jobs: red 23230; final 23232 (figures 197 passed, make test 506 passed, check_tracked 112 files).
+
+## Cycle 0 (d41a81b): CHANGES_REQUIRED
+**Reviewer jobs** (logs under `~/skin-triage-run/review14/`):
+- 23239: reproduces 197 and 506 passed, 112 files clean.
+- 23240 and 23248, mutants: sum check off (1 failed); n_min = 40 (17 failed); referral check skipped (16 failed); invented title (45 failed). All four killed.
+- 23245: layout. 23246: probes.
+- No dual axes. Colours match 7.1. `f12_guard` is correct.
+- The palette validator could not run: no node module on the cluster.
+- **The reviewer could not view the PNGs** (no download tool). The orchestrator will view them after the fixes.
+
+**Findings and orchestrator rulings:**
+- **H1** `waterfall_bars` accepts NaN parts, because `abs(NaN) > 1e-9` is False. **Fix:** check every part is finite before the sum, and add a NaN test per part.
+- **H2** Titles and footers are not wrapped; a 192-character title runs far past the figure. **Fix:** wrap the title and the population footer to the figure width. Raise if the title needs more than 3 lines or the footer more than 2. Add a render-bounding-box test showing all text stays inside the figure.
+- **M1** NaN positions are dropped silently (F3 threshold, F9 k, F11 predicted, F4 values). **Fix:** every x and y value must be finite or the function raises, with a test for each.
+- **M2** The F7 label "guarantee: true mix" omits decision 05's second condition. **Fix:** "guaranteed only under the true mix and no appearance shift (decision 05; human review pending)". The plug-in label "plug-in, no guarantee" stays.
+- **M3** Dashing is reserved for the promised 5% line. **Fix:** the F11 identity diagonal and the F9 n_min marker become solid thin grey lines with direct labels.
+- **M4** F6 shows the referral rate as printed text, not a plot. **Ruling:** acceptable. Plan 6.1 says "printed with its referral rate, number of cancers and interval". The F6 note must print the referral rate with its interval **and** the number of cancers.
+- **M5** Tests are weaker than their names. **Fix:**
+  - T14.2 adds NaN cases;
+  - the referral-beside test checks the drawn axes, not the Plan names;
+  - the text-colour test checks every text artist.
+- **L1** The F4 example is centred at 10% (it divides by 100, not 200). **Fix.**
+- **L2** The F4 note is never drawn. **Fix:** draw it.
+- **L3** F6 and F7 show no number of cancers. **Fix:** require `n_pos` and print it, per plan 6.1.
+- **L4** F8 has no n_min rule. **Ruling:** apply it. A row whose cancer group has fewer than n_min cancers has a refer-all threshold, so it is drawn as "refer everyone (no comparison)" with no point.
+- **L5** Light dermoscopy blue has low contrast (2.06:1). The colours are fixed by plan 7.1 and do not change. **Fix:** add secondary encoding, a different marker shape for dermoscopy and for clinical, so identity never rests on colour alone.
+- **L6** An EXAMPLE_* object passed with example=False draws unstamped. **Fix:** raise when one of the module's EXAMPLE_* objects arrives with example=False. The T14.5 real-result test builds its own copy.
+
+## Cycle 1 (a6baf7b): fixes green; orchestrator visual check found layout issues
+- **Implementer:**
+  - Red job 23251: 37 failed, 44 passed.
+  - Job 23252 failed (a tick label crossed the edge by 26 px); fixed.
+  - Final job 23254: figures 278 passed; make test 587 passed; check_tracked 114 files; COMPLETED 0:0.
+- **Orchestrator visual check.** The orchestrator viewed all nine **EXAMPLE** PNGs from job 23254. These are invented data, not patient images. It found:
+  - **V1 F4:** the panel note "200 repeated calibrations" overlaps the "promised 5%" label (text collision). The miss-rate histogram bins do not line up with the discrete grid of k/n values, so gaps are uneven. **Fix:** place the note so it cannot collide with the promise label, and add a bounding-box test that no two text artists overlap in any figure. Align the bins to steps of 1/n_cancers.
+  - **V2 F5 and F10:** "refer everyone" rows leave the referral panel empty, but refer everyone means 100% referral. **Fix:** draw a referral entry for those rows, "100% (refer everyone)", as text at 100% or a marker with no interval because it is exact, and test it. In F5 the dashed promise line also runs through the "refer everyone" text. **Fix:** draw the line behind the text and give the text a white background box, or place the text clear of the line. The text-overlap test covers this.
+  - **V3 F8:** the x-axis "difference in miss rate" does not name the contrast. **Fix:** add a required input `contrast` (for example "clinical − dermoscopy") and print it in the axis label. Missing raises.
+  - **V4 (low):** a large empty band sits between the title and the plot in most figures. **Fix:** tighten the reserve, keeping the bounding-box tests green.
+- **No problems seen:**
+  - no dual axes;
+  - the colours match 7.1;
+  - the dashes are only the promise line;
+  - n is shown per group;
+  - the n_min rule is visible in F5 and F10;
+  - the F6 waterfall arithmetic reads correctly (5.0 → −0.4 → +1.2 → +2.1 → 7.9);
+  - the EXAMPLE stamp and population footer are on every figure.
+- Still needed after these fixes: the agent re-review, then the **human printed-size look**.
+
+## Cycle 2 (29ecbf8): visual fixes V1–V4
+- **Implementer:**
+  - Red job 23255: 28 failed, 6 passed.
+  - Jobs 23257 and 23258 failed; both fixed.
+  - Final job **23261**: figures 312 passed; make test 621 passed; check_tracked 115 files; COMPLETED 0:0.
+- **Disclosed extras:**
+  - F8's refer-everyone rows also show 100% referral.
+  - F5 and F10 have a wider gap between their two panels.
+  - The overlap test ignores tick labels that matplotlib does not draw.
+- **Orchestrator visual check** of the EXAMPLE PNGs for F4, F5, F8 and F10 (job 23261):
+  - V1: the F4 note no longer collides with the promise label, and the bins are even.
+  - V2: "100% (refer everyone)" appears in the referral panel, and the F5 text is clear of the promise line.
+  - V3: the F8 axis now reads "difference in miss rate (clinical − dermoscopy)".
+  - V4: the empty band is reduced.
+  - All four are resolved.
+- **Next:** an agent R14 re-review of 29ecbf8, which should also judge the overlap-test refinement, then merge. **The human printed-size look is still NOT DONE.**
