@@ -153,31 +153,67 @@ def test_refer_all_keeps_rule_and_has_no_threshold():
 # ---- T5.5 (slow): no appearance change, true target miss rate ----
 
 # Per-type score distributions (Beta). Chosen only to be continuous and different per type;
-# the claim being tested is distribution-free within a type. Calibration counts from plan T5.1.
-SCORE_BETA = {"MEL": (4.0, 1.2), "BCC": (3.0, 1.5), "SCC": (2.5, 1.5)}
-CAL_N = {"MEL": 251, "BCC": 153, "SCC": 37}
+# the claim being tested is distribution-free within a type. Truth comes from the Beta CDFs.
+RUNS = 2000
+SEED = 20261220
+BASE_N = {"MEL": 251, "BCC": 153, "SCC": 37}          # plan T5.1 calibration counts
+BASE_BETA = {"MEL": (4.0, 1.2), "BCC": (3.0, 1.5), "SCC": (2.5, 1.5)}
+# Near-binding stress scenario: counts x5 (NOT the real counts) and more spread-out cancer
+# scores. Pilot runs showed no distribution at the real counts reaches a mean true miss of
+# 0.02; the structural margin of the per-type bounds at 37-251 cancers keeps it near 0.01.
+NEAR_N = {s: 5 * n for s, n in BASE_N.items()}
+NEAR_BETA = {"MEL": (3.0, 3.0), "BCC": (2.0, 5.0), "SCC": (1.2, 4.0)}
+
+
+def _plugin_upper(misses, n, alpha):
+    """NEGATIVE CONTROL ONLY: plug-in point estimate k/n in place of the Clopper-Pearson bound."""
+    return misses / n if n > 0 else 1.0
+
+
+def _simulate(counts, dists, runs=RUNS, seed=SEED):
+    """True target miss rate sum_s m_s F_s(lambda_hat) for each run (-inf gives 0)."""
+    rng = np.random.default_rng(seed)
+    out = np.empty(runs)
+    for i in range(runs):
+        pos = {s: rng.beta(a, b, size=counts[s]) for s, (a, b) in dists.items()}
+        lam = fit_reweighted(pos, MIX)
+        if lam == -math.inf:
+            out[i] = 0.0
+        else:
+            out[i] = sum(MIX[s] * beta_dist.cdf(lam, a, b) for s, (a, b) in dists.items())
+    return out
+
+
+def _summary(name, tm):
+    share = float(np.mean(tm > 0.05))
+    bound = 0.10 + 1.96 * math.sqrt(0.10 * 0.90 / len(tm))
+    print(f"{name}: share={share:.4f} bound={bound:.4f} runs={len(tm)} "
+          f"mean_true_miss={tm.mean():.4f} max_true_miss={tm.max():.4f} "
+          f"mean_cancer_referral={1 - tm.mean():.4f}")
+    return share, bound
+
 
 @pytest.mark.slow
 def test_T5_5_repaired_threshold_valid_without_appearance_shift():
-    target = {"MEL": 0.05, "BCC": 0.77, "SCC": 0.18}
-    rng = np.random.default_rng(20261220)
-    runs = 2000
-    above = 0
-    true_misses = []
-    for _ in range(runs):
-        pos = {s: rng.beta(a, b, size=CAL_N[s]) for s, (a, b) in SCORE_BETA.items()}
-        lam = fit_reweighted(pos, target)
-        if lam == -math.inf:
-            true_miss = 0.0
-        else:
-            true_miss = sum(target[s] * beta_dist.cdf(lam, a, b)
-                            for s, (a, b) in SCORE_BETA.items())
-        true_misses.append(true_miss)
-        above += true_miss > 0.05
-    share = above / runs
-    bound = 0.10 + 1.96 * math.sqrt(0.10 * 0.90 / runs)
-    tm = np.asarray(true_misses)
-    print(f"T5.5 observed share={share:.4f} runs={runs} bound={bound:.4f} "
-          f"true_miss mean={tm.mean():.4f} max={tm.max():.4f} "
-          f"refer_all_runs={int(np.sum(tm == 0.0))}")
+    share, bound = _summary("T5.5 base (real counts)", _simulate(BASE_N, BASE_BETA))
     assert share <= bound
+
+
+@pytest.mark.slow
+def test_T5_5_near_binding_scenario():
+    tm = _simulate(NEAR_N, NEAR_BETA)
+    share, bound = _summary("T5.5 near-binding (counts x5)", tm)
+    assert tm.mean() >= 0.02
+    assert share <= bound
+
+
+@pytest.mark.slow
+def test_T5_5_negative_control_plugin_upper_fails_criterion(monkeypatch):
+    """The same walk with k/n in place of the CP bound must clearly violate the criterion."""
+    monkeypatch.setattr(rw, "cp_upper", _plugin_upper)
+    share_base, _ = _summary("T5.5 CONTROL plug-in (real counts)",
+                             _simulate(BASE_N, BASE_BETA))
+    share_near, _ = _summary("T5.5 CONTROL plug-in (counts x5)",
+                             _simulate(NEAR_N, NEAR_BETA))
+    assert share_base > 0.20
+    assert share_near > 0.20

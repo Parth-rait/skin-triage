@@ -59,6 +59,22 @@ def fit_reweighted(
     result is the last passing point before that failure. Returns -inf when the very
     first grid point already fails (refer everyone). Misses for a type are the scores
     strictly below the threshold, as in plan.md 3.4.
+
+    Guarantee (registry/decisions/2026-12-20-05-reweighted-guarantee-proof.md, a
+    fixed-sequence argument after Bates et al. 2021, "Learn then Test"; awaiting D8
+    confirmation by the human statistics reviewer). Assume (a) target_mix is the TRUE target cancer mix, (b) each
+    type's score distribution is the same in source and target (no appearance change),
+    (c) GRID is fixed before any data, and (d) the scan runs low to high and stops at
+    the first failure. Let R(lambda) = sum_s m_s F_s(lambda), which is non-decreasing,
+    and let lambda* be the first grid point with R > beta (not random). The returned
+    value is >= lambda* only if the bound sum_s m_s CP_upper(k_s, n_s, delta/K) at
+    lambda* is <= beta. If every CP_upper is a valid upper bound, the bound is at least
+    R(lambda*) > beta, so this happens with probability at most delta, since each of
+    the K types fails with probability at most delta/K. Hence P(R(lambda_hat) > beta)
+    <= delta. The guarantee does not need the bounds to hold uniformly over lambda.
+
+    Only rule "reweighted" (true mix) carries this guarantee. An estimated mix gives
+    rule "plug_in", which has NO guarantee (plan.md 3.5).
     """
     scores = _validate(pos_by_type, target_mix)
     types = sorted(target_mix)
