@@ -1,8 +1,16 @@
-"""Source and target splits, and the leakage check (plan Task 9; decisions 07 and 08).
+"""Source and target splits, contradictory duplicates, the leakage check and the build (plan Task 9).
 
-Units. Every row gets a `group`: the connected component of duplicate clusters (lesion IDs and pHash
-matches, from `dedupe.find_duplicates`), joined further by shared patient_id for PAD-UFES-20 (decision
-07). A group is never split. Lesions, patients and duplicate clusters therefore never cross a split.
+Decision 2026-12-20-09 (duplicates), -07 (PAD by patient) and -08 (target split and seed).
+
+Units. Every row gets a `group`: the connected component of duplicate clusters (archive lesion IDs and
+verified pHash pairs, from `dedupe.find_duplicates`), joined further by shared patient_id for
+PAD-UFES-20 (decision 07). A group is never split. Lesions, patients and duplicate clusters therefore
+never cross a split.
+
+Contradictory duplicates (ruling 3). A verified pair (SSIM >= SSIM_THRESHOLD) whose two rows are both
+labelled and carry different subtypes: both rows are excluded (`usable_for = excluded`,
+`exclude_reason = contradictory_duplicate`). No label is changed or picked. A pair with an excluded or
+unlabelled partner is not compared: the excluded row's NONE is a placeholder, and is counted.
 
 Source split (ISIC 2019): 70 / 15 / 15 by group, stratified by (subtype, confirmed), seed from
 `configs/study.yaml` (seeds[0] = 0). Usable rows only; excluded rows get no split.
@@ -11,19 +19,29 @@ Target split (MILK10k, PAD-UFES-20, Fitzpatrick17k, MIDAS): 50 pool / 50 test by
 (subtype set, confirmed), SeedSequence([20261220, draw]) (decision 08). A target group that shares a
 duplicate cluster with any ISIC 2019 row is not split (it is counted in the study flow). DDI raises.
 
-Leakage: `assert_no_leakage` raises `LeakageError` for a lesion, patient or group in two splits, a
-group that spans ISIC 2019 and a target dataset, and any DDI row not in `test`.
+Leakage: `assert_no_leakage` raises `LeakageError` for a lesion or a duplicate cluster in two splits,
+for a patient in two splits EXCEPT ISIC 2019 patients (decision 09 ruling 6: ISIC is grouped by lesion,
+and `isic_patient_span` reports those patients), for a group that spans ISIC 2019 and a target
+dataset, and for any DDI row not in `test`.
 """
 
 from __future__ import annotations
 
+import hashlib
 import io
+import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from triage.data.dedupe import components, find_duplicates
+from triage.data.dedupe import (
+    components,
+    find_duplicates,
+    read_evidence,
+    verified_components,
+    verified_pairs,
+)
 
 SEED_ROOT = 20261220  # decision 2026-12-20-08
 SOURCE_DATASET = "isic2019"
@@ -31,12 +49,18 @@ DDI = "ddi"
 PAD = "padufes20"
 TARGET_DATASETS = ("milk10k", "padufes20", "fitzpatrick17k", "midas")
 USABLE = ("all", "train_only")
+LABELLED = ("all", "train_only")
 SOURCE_CUTS = (0.70, 0.85)  # cumulative: train, calib, test
 TARGET_POOL = 0.50
 CANON_COLUMNS = ("dataset", "image_id", "lesion_id", "patient_id", "group", "split")
 REQUIRED_COLUMNS = (
     "dataset", "image_id", "lesion_id", "patient_id", "phash", "subtype", "confirmed", "usable_for",
+    "exclude_reason",
 )
+CONTRADICTORY = "contradictory_duplicate"
+CANCERS = ("MEL", "BCC", "SCC")
+H1_EXPECTED = {"MEL": 216, "BCC": 2427, "SCC": 649, "total": 3292}  # plan T9.2, before verified matches
+SCC_GATE = 30  # decision 08 / plan D6
 
 
 class LeakageError(ValueError):
@@ -47,25 +71,15 @@ def _missing(value) -> bool:
     return value is None or (not isinstance(value, str) and bool(pd.isna(value)))
 
 
-def mark_contradictions(df: pd.DataFrame, evidence: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    raise NotImplementedError("Task 9 red: mark_contradictions")
-
-
-def isic_patient_span(splits: pd.DataFrame) -> dict:
-    raise NotImplementedError("Task 9 red: isic_patient_span")
-
-
-def h1_counts(df: pd.DataFrame) -> dict:
-    raise NotImplementedError("Task 9 red: h1_counts")
-
-
 def assign_groups(df: pd.DataFrame, evidence: pd.DataFrame) -> pd.DataFrame:
-    """Return df sorted by (dataset, image_id) with `cluster_id` and `group` columns added."""
-    raise NotImplementedError("Task 9 red: assign_groups with evidence")
+    """Return df sorted by (dataset, image_id) with `cluster_id` and `group` columns added.
+
+    `evidence` is the SSIM evidence for every pHash match (see dedupe.find_duplicates). It is required.
+    """
     missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
     if missing:
         raise ValueError(f"assign_groups: missing columns {missing}")
-    clusters = find_duplicates(df)
+    clusters = find_duplicates(df, evidence)
     work = df.merge(clusters, on=["dataset", "image_id"], how="left", validate="one_to_one")
     work = work.sort_values(["dataset", "image_id"], kind="stable").reset_index(drop=True)
     if work["cluster_id"].isna().any():
@@ -90,6 +104,69 @@ def assign_groups(df: pd.DataFrame, evidence: pd.DataFrame) -> pd.DataFrame:
     labels = components(len(work), np.asarray(links, dtype=np.int64).reshape(-1, 2))
     work["group"] = [f"G{label:06d}" for label in labels]
     return work
+
+
+def mark_contradictions(df: pd.DataFrame, evidence: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Exclude both images of every verified pair with two different subtypes (decision 09, ruling 3).
+
+    Returns (work, pairs). `work` has usable_for and exclude_reason updated for those rows and nothing
+    else changed (subtype and y stay as they were). `pairs` lists the contradictory pairs.
+    """
+    work = df.copy()
+    rows = {(d, i): k for k, (d, i) in enumerate(zip(work["dataset"], work["image_id"], strict=True))}
+    usable = work["usable_for"].tolist()
+    subtype = work["subtype"].tolist()
+    found: list[dict] = []
+    for rec in verified_pairs(evidence).to_dict("records"):
+        a = (rec["dataset_a"], rec["image_id_a"])
+        b = (rec["dataset_b"], rec["image_id_b"])
+        if a not in rows or b not in rows:
+            raise ValueError(f"mark_contradictions: verified pair names an image not in df: {a} {b}")
+        ka, kb = rows[a], rows[b]
+        if usable[ka] not in LABELLED or usable[kb] not in LABELLED:
+            continue  # an excluded or unlabelled partner: not compared (placeholder NONE is not a label)
+        if subtype[ka] != subtype[kb]:
+            found.append({"dataset_a": a[0], "image_id_a": a[1], "subtype_a": subtype[ka],
+                          "dataset_b": b[0], "image_id_b": b[1], "subtype_b": subtype[kb],
+                          "ssim": rec["ssim"], "pixel_identical": rec["pixel_identical"]})
+    pairs = pd.DataFrame(found, columns=[
+        "dataset_a", "image_id_a", "subtype_a", "dataset_b", "image_id_b", "subtype_b", "ssim",
+        "pixel_identical"])
+    excluded = set()
+    for rec in found:
+        excluded.add((rec["dataset_a"], rec["image_id_a"]))
+        excluded.add((rec["dataset_b"], rec["image_id_b"]))
+    mask = [(d, i) in excluded for d, i in zip(work["dataset"], work["image_id"], strict=True)]
+    work.loc[mask, "usable_for"] = "excluded"
+    work.loc[mask, "exclude_reason"] = CONTRADICTORY
+    return work, pairs
+
+
+def verified_summary(df: pd.DataFrame, evidence: pd.DataFrame) -> dict:
+    """Counts for the build report: verified pairs by partner type, and the largest verified component."""
+    ver = verified_pairs(evidence)
+    state = {(d, i): (u, s) for d, i, u, s in zip(df["dataset"], df["image_id"], df["usable_for"],
+                                                  df["subtype"], strict=True)}
+    kinds = {"both_labelled_same_subtype": 0, "both_labelled_different_subtype": 0,
+             "excluded_partner": 0, "unlabelled_partner": 0}
+    for rec in ver.to_dict("records"):
+        ua, _ = state[(rec["dataset_a"], rec["image_id_a"])]
+        ub, _ = state[(rec["dataset_b"], rec["image_id_b"])]
+        if "excluded" in (ua, ub):
+            kinds["excluded_partner"] += 1
+        elif ua == "unlabelled" or ub == "unlabelled":
+            kinds["unlabelled_partner"] += 1
+        elif state[(rec["dataset_a"], rec["image_id_a"])][1] == state[(rec["dataset_b"], rec["image_id_b"])][1]:
+            kinds["both_labelled_same_subtype"] += 1
+        else:
+            kinds["both_labelled_different_subtype"] += 1
+    comp = verified_components(df, evidence)
+    return {
+        "verified_pairs": int(len(ver)),
+        "kinds": kinds,
+        "verified_components_with_more_than_one_image": int((comp.groupby("component").size() > 1).sum()),
+        "max_lesions_in_a_verified_component": int(comp["lesions"].max()) if len(comp) else 0,
+    }
 
 
 def _stratum_table(rows: pd.DataFrame, join_subtypes: bool) -> pd.DataFrame:
@@ -173,7 +250,11 @@ def make_target_split(df: pd.DataFrame, draw: int) -> pd.Series:
 
 
 def assert_no_leakage(splits: pd.DataFrame) -> None:
-    """Raise LeakageError on any leak. `splits` needs dataset, image_id, lesion_id, patient_id, group, split."""
+    """Raise LeakageError on any leak. `splits` needs dataset, image_id, lesion_id, patient_id, group, split.
+
+    ISIC 2019 patients are exempt from the patient check only (decision 09, ruling 6). Their lesions and
+    duplicate clusters are still checked, and `isic_patient_span` reports them.
+    """
     needed = ("dataset", "image_id", "lesion_id", "patient_id", "group", "split")
     missing = [c for c in needed if c not in splits.columns]
     if missing:
@@ -188,8 +269,10 @@ def assert_no_leakage(splits: pd.DataFrame) -> None:
     side = np.where(assigned["dataset"] == SOURCE_DATASET, "source", "target")
     assigned["sid"] = [f"{a}:{b}" for a, b in zip(side, assigned["split"], strict=True)]
 
-    for column, label in (("lesion_id", "lesion"), ("patient_id", "patient"), ("group", "duplicate cluster")):
-        present = assigned[assigned[column].map(lambda v: not _missing(v))]
+    checks = [("lesion_id", "lesion", assigned), ("group", "duplicate cluster", assigned)]
+    checks.append(("patient_id", "patient", assigned[assigned["dataset"] != SOURCE_DATASET]))
+    for column, label, frame in checks:
+        present = frame[frame[column].map(lambda v: not _missing(v))]
         spread = present.groupby(column)["sid"].nunique()
         bad = spread[spread > 1]
         if len(bad):
@@ -198,7 +281,24 @@ def assert_no_leakage(splits: pd.DataFrame) -> None:
     sets = assigned.groupby("group")["dataset"].agg(lambda s: set(s))
     crossing = [g for g, ds in sets.items() if SOURCE_DATASET in ds and (ds - {SOURCE_DATASET})]
     if crossing:
-        raise LeakageError(f"cross-dataset duplicate: {len(crossing)} groups span ISIC 2019 and a target, e.g. {crossing[0]!r}")
+        raise LeakageError(
+            f"cross-dataset duplicate: {len(crossing)} groups span ISIC 2019 and a target, e.g. {crossing[0]!r}")
+
+
+def isic_patient_span(splits: pd.DataFrame) -> dict:
+    """ISIC 2019 patients (decision 09, ruling 6): how many span two or more splits. Counts only."""
+    isic = splits[(splits["dataset"] == SOURCE_DATASET) & splits["split"].map(lambda s: not _missing(s))]
+    isic = isic[isic["patient_id"].map(lambda v: not _missing(v))]
+    if isic.empty:
+        return {"isic_patients": 0, "isic_patients_spanning_splits": 0,
+                "isic_patients_with_more_than_one_lesion": 0}
+    spread = isic.groupby("patient_id")["split"].nunique()
+    lesions = isic.groupby("patient_id")["lesion_id"].nunique()
+    return {
+        "isic_patients": int(len(spread)),
+        "isic_patients_spanning_splits": int((spread > 1).sum()),
+        "isic_patients_with_more_than_one_lesion": int((lesions > 1).sum()),
+    }
 
 
 def canonical_csv(df: pd.DataFrame) -> bytes:
@@ -212,17 +312,55 @@ def canonical_csv(df: pd.DataFrame) -> bytes:
     return buf.getvalue().encode("utf-8")
 
 
+def _cluster_counts(rows: pd.DataFrame) -> dict[str, int]:
+    """Distinct duplicate clusters per cancer type (ruling 4: one photograph filed under two IDs counts once)."""
+    return {c: int(rows[rows["subtype"] == c]["cluster_id"].nunique()) for c in CANCERS}
+
+
+def calibration_counts(df: pd.DataFrame, source: pd.Series) -> dict[str, int]:
+    """Confirmed duplicate clusters per cancer type in the ISIC calibration split (the D6 gate counts)."""
+    calib = df[(source == "calib") & df["confirmed"].astype(bool) & df["subtype"].isin(CANCERS)]
+    return _cluster_counts(calib)
+
+
+def h1_counts(df: pd.DataFrame) -> dict:
+    """H1 confirmed MILK10k training cancers (MEL, BCC, SCC), before and after verified matches (plan 6.1).
+
+    before: a lesion is removed if its lesion ID is one of the ISIC 2019 lesion IDs (the T9.2 rule);
+            counted by lesion ID.
+    after:  a row is removed if its duplicate cluster contains any ISIC 2019 image (lesion IDs and verified
+            pHash pairs together); counted by duplicate cluster and by lesion ID.
+    """
+    isic = df[df["dataset"] == SOURCE_DATASET]
+    isic_lesions = set(isic["lesion_id"].dropna())
+    isic_clusters = set(isic["cluster_id"])
+    milk = df[(df["dataset"] == "milk10k") & (df["usable_for"] == "all") & df["confirmed"].astype(bool)
+              & df["subtype"].isin(CANCERS)]
+
+    def tally(rows: pd.DataFrame, key: str) -> dict:
+        out = {c: int(rows[rows["subtype"] == c][key].nunique()) for c in CANCERS}
+        out["total"] = int(sum(out[c] for c in CANCERS))
+        return out
+
+    before_rows = milk[~milk["lesion_id"].isin(isic_lesions)]
+    after_rows = milk[~milk["cluster_id"].isin(isic_clusters)]
+    return {
+        "before": tally(before_rows, "lesion_id"),
+        "after_lesions": tally(after_rows, "lesion_id"),
+        "after_clusters": tally(after_rows, "cluster_id"),
+        "removed_by_verified_matches_only_lesions": int(
+            len(set(before_rows["lesion_id"]) - set(after_rows["lesion_id"]))),
+    }
+
+
 # ---- study flow, cancer mix and the cluster build -------------------------------------------
 
 N_DRAWS = 200
 TARGET_BUILD = ("milk10k", "padufes20")
-CANCERS = ("MEL", "BCC", "SCC")
 
 
 def _load_isic_api(raw_root: Path, collection: str) -> pd.DataFrame:
     """ISIC Archive API pages for one collection (the diagnosis source, Task 7). One row per image."""
-    import json
-
     rows = []
     for page in sorted((raw_root / "isic_api" / f"collection_{collection}").glob("page_*.json")):
         for item in json.loads(page.read_text(encoding="utf-8"))["results"]:
@@ -287,7 +425,8 @@ def study_flow(df: pd.DataFrame) -> pd.DataFrame:
     for dataset, sub in df.groupby("dataset", sort=True):
         def add(step: str, part: pd.DataFrame) -> None:
             rows.append({"dataset": dataset, "step": step, "images": len(part),
-                         "lesions": int(part["lesion_id"].nunique())})
+                         "lesions": int(part["lesion_id"].nunique()),
+                         "clusters": int(part["cluster_id"].nunique())})
 
         add("rows hashed (all images in the archive)", sub)
         for reason, part in sub[sub["usable_for"] == "excluded"].groupby("exclude_reason", dropna=False):
@@ -317,15 +456,10 @@ def cancer_mix(df: pd.DataFrame) -> pd.DataFrame:
             "dataset": dataset, "subtype": subtype,
             "images": len(sub),
             "lesions": int(sub["lesion_id"].nunique()),
-            "confirmed_lesions": int(sub[sub["confirmed"].astype(bool)]["lesion_id"].nunique()),
+            "clusters": int(sub["cluster_id"].nunique()),
+            "confirmed_clusters": int(sub[sub["confirmed"].astype(bool)]["cluster_id"].nunique()),
         })
     return pd.DataFrame(rows)
-
-
-def calibration_counts(df: pd.DataFrame, source: pd.Series) -> dict[str, int]:
-    """Confirmed lesions per cancer type in the ISIC calibration split (the D6 gate counts)."""
-    calib = df[(source == "calib") & df["confirmed"].astype(bool) & df["subtype"].isin(CANCERS)]
-    return {c: int(calib[calib["subtype"] == c]["lesion_id"].nunique()) for c in CANCERS}
 
 
 def _draw_lines(df: pd.DataFrame, dataset: str, draw_split) -> list[str]:
@@ -340,18 +474,40 @@ def _draw_lines(df: pd.DataFrame, dataset: str, draw_split) -> list[str]:
 
 
 def sha256_bytes(data: bytes) -> str:
-    import hashlib
-
     return hashlib.sha256(data).hexdigest()
 
 
-def build(raw_root: Path, hashes_csv: Path, out_dir: Path, seed: int) -> dict:
+def build(raw_root: Path, hashes_csv: Path, evidence_csv: Path, out_dir: Path, seed: int) -> dict:
     """Build every split file, count table and draw hash into out_dir. Returns the report dictionary."""
-    import json
-
     out_dir.mkdir(parents=True, exist_ok=True)
     raw = load_all(raw_root, hashes_csv)
-    df = assign_groups(raw)
+    evidence = read_evidence(evidence_csv)
+    df0 = assign_groups(raw, evidence)
+    df, contradictions = mark_contradictions(df0, evidence)
+
+    report: dict = {"seed": seed, "rows": int(len(df)), "groups": int(df["group"].nunique())}
+    report["evidence"] = {
+        "file_sha256": sha256_bytes(Path(evidence_csv).read_bytes()),
+        "rows": int(len(evidence)),
+        "verified": verified_summary(df0, evidence),
+    }
+    report["contradictory_duplicates"] = {
+        "pairs": int(len(contradictions)),
+        "images_excluded": int(len(set(zip(contradictions["dataset_a"], contradictions["image_id_a"]))
+                                   | set(zip(contradictions["dataset_b"], contradictions["image_id_b"])))),
+        "pairs_pixel_identical": int(contradictions["pixel_identical"].sum()) if len(contradictions) else 0,
+        "by_dataset": {},
+    }
+    for ds in sorted(set(contradictions["dataset_a"]) | set(contradictions["dataset_b"])) if len(contradictions) else []:
+        mask = (contradictions["dataset_a"] == ds) | (contradictions["dataset_b"] == ds)
+        report["contradictory_duplicates"]["by_dataset"][ds] = {
+            "pairs": int(mask.sum()),
+            "images_excluded": int(df[(df["dataset"] == ds) & (df["exclude_reason"] == CONTRADICTORY)].shape[0]),
+        }
+    report["excluded_by_reason"] = {
+        f"{d}:{r}": int(n) for (d, r), n in df[df["usable_for"] == "excluded"]
+        .groupby(["dataset", "exclude_reason"], dropna=False).size().items()
+    }
 
     isic_rows = df[df["dataset"] == SOURCE_DATASET]
     source = make_source_split(isic_rows, seed).reindex(df.index)
@@ -362,24 +518,23 @@ def build(raw_root: Path, hashes_csv: Path, out_dir: Path, seed: int) -> dict:
     combined0 = df.assign(split=source.where(df["dataset"] == SOURCE_DATASET, target0))
     assert_no_leakage(combined0)
 
-    report: dict = {"seed": seed, "rows": int(len(df)), "groups": int(df["group"].nunique())}
-    cluster_sizes = df.groupby("cluster_id").size()
-    multi = df[df["cluster_id"].isin(cluster_sizes[cluster_sizes > 1].index)]
     report["duplicate_clusters"] = {
-        "clusters_with_more_than_one_image": int((cluster_sizes > 1).sum()),
-        "largest_cluster": int(cluster_sizes.max()),
-        "images_in_multi_image_clusters_by_dataset": multi.groupby("dataset").size().to_dict(),
-        "clusters_spanning_datasets": int(multi.groupby("cluster_id")["dataset"].nunique().gt(1).sum()),
+        "clusters": int(df["cluster_id"].nunique()),
+        "clusters_with_more_than_one_image": int((df.groupby("cluster_id").size() > 1).sum()),
+        "clusters_spanning_datasets": int(df.groupby("cluster_id")["dataset"].nunique().gt(1).sum()),
     }
     group_sizes = df.groupby("group").size()
     report["groups"] = {"largest": int(group_sizes.max()),
                         "size_histogram": {int(k): int(v) for k, v in group_sizes.value_counts().sort_index().items()}}
-    isic_usable = isic_rows[isic_rows["usable_for"].isin(USABLE)]
-    lesions_per_group = isic_usable.groupby("group")["lesion_id"].nunique()
-    report["isic_groups_with_more_than_one_lesion"] = int((lesions_per_group > 1).sum())
     report["source_split_counts"] = {k: int(v) for k, v in source.value_counts().items()}
-    report["calibration_confirmed_lesions"] = calibration_counts(df, source)
-    report["gate_scc_at_least_30"] = report["calibration_confirmed_lesions"]["SCC"] >= 30
+    report["isic_patients"] = isic_patient_span(combined0)
+    h1 = h1_counts(df)
+    report["h1_cancers_milk10k_confirmed"] = h1
+    if {k: h1["before"][k] for k in H1_EXPECTED} != H1_EXPECTED:
+        raise ValueError(f"H1 before verified matches is {h1['before']}, expected {H1_EXPECTED} (plan T9.2)")
+    calib = calibration_counts(df, source)
+    report["calibration_confirmed_clusters"] = calib
+    report["gate_scc_at_least_30"] = calib["SCC"] >= SCC_GATE
 
     written: dict[str, str] = {}
 
@@ -422,7 +577,6 @@ def build(raw_root: Path, hashes_csv: Path, out_dir: Path, seed: int) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     import argparse
-    import json
 
     from triage.config import load_study
 
@@ -431,11 +585,12 @@ def main(argv: list[str] | None = None) -> int:
     p_build = sub.add_parser("build")
     p_build.add_argument("--raw-root", required=True)
     p_build.add_argument("--hashes", required=True)
+    p_build.add_argument("--evidence", required=True)
     p_build.add_argument("--out-dir", required=True)
     p_build.add_argument("--seed", type=int, default=None, help="default: seeds[0] from configs/study.yaml")
     args = parser.parse_args(argv)
     seed = args.seed if args.seed is not None else load_study().seeds[0]
-    report = build(Path(args.raw_root), Path(args.hashes), Path(args.out_dir), seed)
+    report = build(Path(args.raw_root), Path(args.hashes), Path(args.evidence), Path(args.out_dir), seed)
     print(json.dumps(report, indent=1, sort_keys=True))
     return 0
 
