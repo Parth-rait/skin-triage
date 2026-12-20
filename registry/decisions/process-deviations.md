@@ -17,3 +17,8 @@ Each entry is a breach of the project's operating rules that an agent disclosed 
 - **Rule:** CLAUDE.md allows the login node only ls, cat, git, mkdir, checks of a few seconds, and network fetches.
 - **What happened:** the reviewer self-reported two runs: a text patch to its own scratch script, and one failed import attempt. Neither computed a result; every count and test came from Slurm jobs 23148–23157.
 - **Impact:** none on any result. Reviewer briefs now restate the login-node rule.
+
+## 2026-12-20: Task 8 implementer ran `python3 -I -c` one-liners on the cluster login node
+- **Rule:** the login node runs no Python. It allows only ls, cat, git, mkdir, checks of a few seconds, and network fetches.
+- **What happened:** the implementer self-reported short analysis one-liners on raw metadata files earlier in Task 8. All counts and tests in review-08 come from Slurm jobs (23140–23163).
+- **Impact:** none on any reported result. This is the fifth agent slip involving Python outside Slurm. Every brief now repeats both rules: no Python on the Mac, no Python on the login node.
