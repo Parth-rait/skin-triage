@@ -107,3 +107,19 @@ After the fix, the same reviewer checks these items only, then merge. **The huma
   - **F2:** the guard compares labels too, so example data with only a new `population` still draws unstamped. It must compare the plotted data and ignore labels.
   - **F7:** the code has no explicit check that the F6 interval contains the observed value; only a test on the example was added.
 - Next: these two items, then the independent reviewer, then merge.
+
+## Final check (471a461): reviewer verdict CHANGES_REQUIRED on one medium item; orchestrator ruling
+- **Implementer:** red 23303 (13 failed, 361 passed); final 23305 (figures 374 passed; make test 683 passed; 119 files clean). PNGs pixel-identical.
+- **Reviewer jobs** (logs under `~/skin-triage-run/review14b/logs/`):
+  - 23311: figures 374 passed.
+  - 23312: make test 683 passed.
+  - 23313 and 23319: mutants h, r2, r3, r4 and r5 all killed. 23313 stopped early on the `/home` file limit (decision 12); 23319 reran the rest.
+  - 23314: probes.
+- **Confirmed fixed:** F1–F7 and F9; F8 is documented. The helper changes weaken no earlier test. The merge is conflict-free and touches 9 files, all figures code, their tests or pyproject.
+
+**The reviewer's remaining findings, and the ruling (made openly against the verdict):**
+1. **Medium:** example data whose rows are reversed, columns reordered, types cast or extra fields added still draws unstamped with `example=False`. **Ruling: accepted as a known limit, not fixed here.** The guard exists to catch an honest mistake, and it now refuses plain copies and relabelled copies. Beating it takes rearranging invented data and then marking it real. This is the same threat model as decision 02, where chasing bypasses one by one was also stopped. The stronger protection belongs at the source and is **required in part B**: `make figures` may draw a real figure only from a file in `registry/results/`, and must check its recorded hash.
+2. **Low:** add tests for the F7 stage-name and F11 dataset-name overflow routes. The code already raises. Goes to part B.
+3. **Low:** two expected warnings in one test. Goes to part B.
+
+**Part A is merged.** Task 14 stays open for part B (`explain.py`, F12, F13, F1, F2, the ISIC versions and `make figures`) and for the **human printed-size look, NOT DONE**.
