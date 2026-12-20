@@ -18,6 +18,7 @@ Each path is the raw name from `git ls-files -z` (no stripping, no case folding 
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import unicodedata
@@ -39,11 +40,16 @@ REGISTRY_PREFIX = "registry/"
 REGISTRY_EXEMPT_PREFIXES = ("registry/data_cards/", "registry/checksums/")
 REGISTRY_EXEMPT_SUFFIXES = (".md", ".sha256")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PDF_PREFIXES = ("docs/spec/", "reports/figures/", "reports/paper/")
+BASE64_RUN = re.compile(r"[A-Za-z0-9+/=]{2000,}")
 HEAD_BYTES = 132  # DICOM marker sits at offset 128
 
 
 def _has_forbidden_char(raw: str) -> bool:
-    return any(ch.isspace() or ch == "\\" or unicodedata.category(ch) == "Cc" for ch in raw)
+    return any(
+        ch.isspace() or ch == "\\" or ord(ch) > 127 or unicodedata.category(ch) == "Cc"
+        for ch in raw
+    )
 
 
 def _figure_exempt(lower: str) -> bool:
@@ -78,7 +84,9 @@ def _allowed_type(raw: str, lower: str) -> bool:
         return True
     if basename.endswith(".png"):
         return _figure_exempt(lower)
-    return basename.endswith(TEXT_SUFFIXES) or basename.endswith(".pdf")
+    if basename.endswith(".pdf"):
+        return lower.startswith(PDF_PREFIXES) and not any(word in lower for word in BANNED_WORDS)
+    return basename.endswith(TEXT_SUFFIXES)
 
 
 def _content_problems(raw: str, lower: str, data: bytes) -> list[str]:
@@ -87,15 +95,15 @@ def _content_problems(raw: str, lower: str, data: bytes) -> list[str]:
         return [] if data.startswith(b"%PDF-") else ["PDF without %PDF- header"]
     if basename.endswith(".png"):
         return [] if data.startswith(PNG_SIGNATURE) else ["PNG without PNG signature"]
-    problems = []
     if b"\x00" in data:
-        problems.append("binary content (NUL byte) in text type")
-    else:
-        try:
-            data.decode("utf-8")
-        except UnicodeDecodeError:
-            problems.append("text type is not valid UTF-8")
-    return problems
+        return ["binary content (NUL byte) in text type"]
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return ["text type is not valid UTF-8"]
+    if BASE64_RUN.search(text):
+        return ["long base64 run (2000 or more characters)"]
+    return []
 
 
 def check(paths: list[str], root: Path) -> list[str]:

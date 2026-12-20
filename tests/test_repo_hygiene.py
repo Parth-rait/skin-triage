@@ -136,7 +136,7 @@ def test_large_text_file_fails(tmp_path):
 
 
 def test_text_file_under_5mb_passes(tmp_path):
-    rel = _write(tmp_path, "small.txt", b"0" * (4 * MB))
+    rel = _write(tmp_path, "small.txt", b"0\n" * (2 * MB))
     assert check([rel], tmp_path) == []
 
 
@@ -188,6 +188,76 @@ def test_png_in_reports_figures_passes(tmp_path):
 def test_png_outside_reports_figures_fails(tmp_path):
     rel = _write(tmp_path, "docs/diagram.png", PNG_BYTES)
     assert check([rel], tmp_path) != []
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "registry/\uff44\uff44\uff49_rows.csv",
+        "registry/M\u0130DAS_ids.csv",
+        "registry/dd\u200bi_rows.csv",
+    ],
+)
+def test_non_ascii_paths_fail(path):
+    assert check([path], REPO_ROOT) != []
+
+
+def _png_bytes(side: int = 64) -> bytes:
+    """A real PNG of random RGB pixels, at least 2 KB."""
+    import struct
+    import zlib
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        crc = zlib.crc32(kind + body) & 0xFFFFFFFF
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", crc)
+
+    raw = b"".join(b"\x00" + os.urandom(side * 3) for _ in range(side))
+    ihdr = struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0)
+    return (
+        PNG_BYTES[:8]
+        + chunk(b"IHDR", ihdr)
+        + chunk(b"IDAT", zlib.compress(raw))
+        + chunk(b"IEND", b"")
+    )
+
+
+def test_base64_of_png_in_txt_fails(tmp_path):
+    import base64
+
+    png = _png_bytes()
+    assert len(png) >= 2048
+    rel = _write(tmp_path, "notes.txt", base64.b64encode(png))
+    assert check([rel], tmp_path) != []
+
+
+def test_png_data_uri_in_md_fails(tmp_path):
+    import base64
+
+    png = _png_bytes()
+    text = "![x](data:image/png;base64," + base64.b64encode(png).decode("ascii") + ")\n"
+    rel = _write(tmp_path, "notes.md", text.encode("utf-8"))
+    assert check([rel], tmp_path) != []
+
+
+def test_large_numeric_csv_passes(tmp_path):
+    row = ",".join(["0.123456"] * 8) + "\n"
+    body = (row * (int(4.9 * MB) // len(row) + 1)).encode("ascii")
+    assert len(body) >= int(4.8 * MB) and len(body) <= 5 * MB
+    rel = _write(tmp_path, "features.csv", body)
+    assert check([rel], tmp_path) == []
+
+
+@pytest.mark.parametrize("path", ["docs/ddi_figures.pdf", "docs/notes.pdf", "registry/notes.pdf"])
+def test_pdf_outside_allowed_places_fails(path):
+    assert check([path], REPO_ROOT) != []
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["reports/figures/f5.pdf", "reports/paper/main.pdf", "docs/spec/Project_Brief_Skin_Cancer_Triage_v2.pdf"],
+)
+def test_pdf_in_allowed_places_passes(path):
+    assert check([path], REPO_ROOT) == []
 
 
 def test_current_repository_has_zero_violations():
