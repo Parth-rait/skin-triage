@@ -37,3 +37,22 @@
 | High-to-low scan | caught (near-binding) | T5_1, T5.5 near-binding, control |
 
 **Required:** T5.5 comments must say that its bound is a loose sanity check that cannot tell δ/K from δ, and that the reference-walk test is the detector for that mutant. Sent to the implementer.
+
+## Cycle 2 (023e934): comments only, accepted
+- **The change:** a comment block above T5.5, as required. It says:
+  - the 0.1131 bound is a loose sanity check, not a power test;
+  - T5.5 cannot tell δ/K from δ;
+  - T5_2, the reference-walk test and the refer-all tests detect that mutant and must never be weakened;
+  - ×5 is a stress scenario.
+- **Orchestrator check:** the diff from 0d2fa38 to 023e934 in `tests/guarantee/test_reweight.py` adds 14 lines, all of them comments or blank. Against main, the branch touches only the four Task 5 files.
+- **Implementer job 23168:** make test 273 passed; slow 5 passed.
+- The reviewer's cycle 1 verdict said the proof is sound and the code needs no change. The only requirement was this comment, and it is met.
+- **Merged into main as 44bad95.** Post-merge regression job **23179** (fresh clone; log `~/skin-triage-run/main/logs/regress-44bad95-23179.out`):
+  - make test: 273 passed, 10 deselected; check_tracked 92 files, no violations;
+  - make test-slow: 5 passed;
+  - make test-real: 5 passed;
+  - COMPLETED 0:0.
+
+## Status
+- Agent-level APPROVED and merged.
+- **DONE waits for the human statistics reviewer,** who must sign R5 and confirm decision 05.
