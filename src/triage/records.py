@@ -74,4 +74,6 @@ class Decision(BaseModel):
                 raise ValueError(f"{self.state} requires a score")
             if self.artifact is None or self.artifact.threshold is None:
                 raise ValueError(f"{self.state} requires a calibration artifact with a threshold")
+            if not math.isfinite(self.artifact.threshold):
+                raise ValueError(f"{self.state} requires a finite calibration threshold")
         return self

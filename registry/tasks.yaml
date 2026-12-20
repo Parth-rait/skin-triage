@@ -5,11 +5,11 @@ tasks:
   1:  {phase: 0, needs: [], state: BLOCKED_HUMAN, owner: orchestrator+user, note: "checklist + DRAFT prereg by agent; registrations, reviewers, supervisor are human"}
   2:  {phase: 0, needs: [], state: DONE, owner: task-implementer, review: review-02.md, merge: f25842b, note: "CI run BLOCKED_HUMAN (no remote)"}
   3:  {phase: 0, needs: [], state: APPROVED, owner: hpc-engineer, review: review-03.md, merge: 46d65ec, note: "env approved; GPU smoke 23054 queued -> not DONE until T3.1-T3.3 run; human R3 pending D8"}
-  4:  {phase: 1, needs: [2, 3], state: CHANGES_REQUIRED, owner: statistics-engineer, review: review-04.md, merge: cd95535, note: "stats APPROVED; safety-review fixes in progress; human R4 pending D8"}
+  4:  {phase: 1, needs: [2, 3], state: AGENT_APPROVED, owner: statistics-engineer, review: review-04.md, merge: 98ed9c4, note: "stats + safety APPROVED; regression 23132 green; human R4 pending D8"}
   5:  {phase: 1, needs: [4], state: REVIEW_PENDING, owner: statistics-engineer}
   6:  {phase: 1, needs: [2, 3, "4-interface"], state: DONE, owner: statistics-engineer, review: review-06.md, merge: 59c3cce, note: "human stats reviewer should still see before Task 15"}
-  7:  {phase: 2, needs: [1, 2, 3], state: NOT_STARTED, note: "raw staging of public data started early on user instruction 2026-12-20"}
-  8:  {phase: 2, needs: [2, 7], state: NOT_STARTED, note: "synthetic-label tests may start after 2; T8.6/T8.7 need 7"}
+  7:  {phase: 2, needs: [1, 2, 3], state: REVIEW_PENDING, note: "impl 0977970 (4 tars built 23155, rebuild-identical 23162); R7 queued (reviewer slots full); F17k-C licence conflict needs human; DDI/MIDAS/F17k-C images await Task 1"}
+  8:  {phase: 2, needs: [2, 7], state: AGENT_APPROVED, owner: data-engineer, review: review-08.md, merge: 60704a9, note: "agent R8 APPROVED (23164); regression 23166 green; human R8 pending (D8); decisions 06/07 provisional"}
   9:  {phase: 2, needs: [7, 8], state: NOT_STARTED}
   10: {phase: 3, needs: [3, 9], state: NOT_STARTED}
   11: {phase: 3, needs: [3, 9, 10], state: NOT_STARTED, note: "scope check uses DINOv2 features"}
