@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -296,6 +297,31 @@ def test_diagnosis_fields_are_carried_raw_not_harmonised():
     assert second["diagnosis_4"] == "None"
     assert second["lesion_id"] == ""
     assert second["diagnosis_5"] == ""
+
+
+def test_member_names_map_to_isic_ids_and_downsampled_copies_too():
+    assert dl.image_id_from_member("ISIC_2019_Training_Input/ISIC_0000017.jpg") == "ISIC_0000017"
+    assert dl.image_id_from_member("ISIC_2019_Training_Input/ISIC_0000017_downsampled.jpg") == "ISIC_0000017"
+    assert dl.image_id_from_member("MILK10k_Training_Input/IL_0000652/ISIC_4671410.jpg") == "ISIC_4671410"
+
+
+def test_zip_ids_count_each_image_once_and_skip_non_images(tmp_path):
+    path = tmp_path / "images.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("d/", b"")
+        archive.writestr("d/ISIC_0000001.jpg", b"x")
+        archive.writestr("d/ISIC_0000002_downsampled.jpg", b"y")
+        archive.writestr("d/ATTRIBUTION.txt", b"text")
+    assert dl.zip_image_ids(path) == {"ISIC_0000001", "ISIC_0000002"}
+
+
+def test_original_and_downsampled_copy_of_one_image_raises(tmp_path):
+    path = tmp_path / "images.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("d/ISIC_0000003.jpg", b"x")
+        archive.writestr("d/ISIC_0000003_downsampled.jpg", b"y")
+    with pytest.raises(DownloadError):
+        dl.zip_image_ids(path)
 
 
 def test_duplicate_isic_id_raises():
