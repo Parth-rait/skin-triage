@@ -1,8 +1,14 @@
 # Task 8: cancer counts by dataset, type, confirmation and skin tone
 
-Date: 2026-12-20. Owner: Task 8 (label harmonisation). Status: **Task 8 implemented; not yet reviewed** (R8 pending).
+Date: 2026-12-20. Owner: Task 8 (label harmonisation). Status: **R8 cycle 0 fixes applied (commit 742da75); re-review pending. Human R8 not done.**
 
-Source: `src/triage/data/labels.py` (plan 3.3), run on the Plaksha cluster from a fresh clone of commit 06f3e58 in job 23144 (script `~/skin-triage-run/task8/scripts/counts_job.py`, log `~/skin-triage-run/task8/logs/task8-fresh3-counts-23144.txt`). The MILK10k tone-pair table was taken from that run. Earlier runs with the same ISIC, PAD and Fitzpatrick counts: jobs 23133 and 23140. These are **aggregate counts only**; no rows, image IDs or lesion IDs are in this file.
+Source: `src/triage/data/labels.py` (plan 3.3). Every count in this file is checked by real tests in `tests/data/test_labels.py` that read the raw files on the cluster:
+- ISIC 2019 image counts, T8.6 (`test_t8_6_real_isic2019_image_counts`) and the image-type check (`test_l2_real_isic2019_archive_image_type_is_dermoscopic`);
+- MILK10k lesion counts, T8.7 (`test_t8_7_real_milk10k_lesion_counts`). The tone-pair table is the same data, grouped by `tone_group`;
+- Fitzpatrick17k labels, tone and type counts (`test_m2_real_fitzpatrick17k_labels_and_counts`);
+- PAD-UFES-20 image, lesion and type counts (`test_m2_real_padufes20_images_lesions_and_counts`).
+
+Authoritative run: fresh clone of commit 742da75 in Slurm job 23163 (`make test` and `make test-real`, both exit 0; log `~/skin-triage-run/task8/logs/task8-r8fresh2-23163.out`). The table values were produced by the earlier runs of the same code (jobs 23133, 23140 and 23144). These are **aggregate counts only**; no rows, image IDs or lesion IDs are in this file.
 
 Definitions used for every table:
 - **Images** = rows after harmonisation and not excluded (`usable_for` is `all` or `train_only`).
