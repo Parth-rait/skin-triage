@@ -33,9 +33,29 @@ fitzpatrick17k (fitzpatrick17k.csv; labels only, images not yet available)
     (fitzpatrick_centaur is NOT used: its counts do not match plan 2.1)
 
 Mapping rules for diagnosis_3 are in the tables below. Anything not listed raises UnknownLabel.
-The only fallback: an ISIC or MILK row with diagnosis_3 missing maps to NONE when
-diagnosis_1 == "Benign" and diagnosis_2 is in BENIGN_DX2_WHEN_DX3_MISSING (any other
-benign diagnosis_2 raises UnknownLabel). A non-benign diagnosis_1 is excluded as PENDING_REVIEW.
+
+Fallback (ISIC and MILK): when diagnosis_3 is missing, the row maps to NONE only if
+diagnosis_1 == "Benign" and diagnosis_2 is in BENIGN_DX2_WHEN_DX3_MISSING. Anything else
+raises UnknownLabel. Nothing is routed to a pending category. Where each whitelisted group
+occurs in the real data: "Benign soft tissue proliferations - Vascular" is on ISIC 2019
+(253 images) and on MILK10k (4 images); "Benign soft tissue proliferations - Fibro-histiocytic",
+"Inflammatory or infectious diseases", "Benign - Other" and "Exogenous" occur only on MILK10k.
+The whitelist is for the human R8 reader to confirm.
+
+Consistency check (M5): when diagnosis_3 is present, a Malignant diagnosis_1 may not map to
+NONE or AK, and a Benign diagnosis_1 may not map to MEL, BCC or SCC. Either case raises
+HierarchyConflict. The real data has no such rows.
+
+Exclusions (plan 3.3): every excluded row has y = None, usable_for = "excluded" and
+subtype = "NONE" (the Lesion Literal has no EXCLUDED value; records.py is unchanged).
+Counts must therefore filter on usable_for or y, never on subtype alone.
+
+Device: ISIC 2019 takes the archive's image_type when that column is present (dermoscopic ->
+dermoscopy, clinical: close-up -> clinical; any other value raises). If the column is
+absent, every ISIC 2019 image is assumed to be dermoscopy. The real archive reports
+"dermoscopic" for all 25,331 images (test_l2_real_isic2019_archive_image_type_is_dermoscopic).
+
+Lesion key for PAD-UFES-20 is provisional (decision 2026-12-20-07); Task 9 splits PAD by patient.
 """
 
 from __future__ import annotations
@@ -233,9 +253,18 @@ class UnknownLabel(ValueError):
         super().__init__(f"unknown raw label for {name}: {label!r}")
 
 
+class HierarchyConflict(ValueError):
+    """diagnosis_1 disagrees with the subtype that diagnosis_3 maps to (M5)."""
+
+    def __init__(self, name: str, d1: str, d3: str, kind: str) -> None:
+        super().__init__(
+            f"{name}: diagnosis_1={d1!r} conflicts with diagnosis_3={d3!r} mapped to {kind}"
+        )
+
+
 def _clean(value: Any) -> str | None:
-    """Blank, NaN and None all become None. Everything else becomes a stripped string."""
-    if value is None:
+    """None, pd.NA and NaN, and blank strings, all become None. Everything else is a stripped string."""
+    if value is None or value is pd.NA:
         return None
     if isinstance(value, float) and math.isnan(value):
         return None
@@ -361,7 +390,13 @@ def _archive_rows(name: str, raw: pd.DataFrame) -> list[dict[str, Any]]:
             # Provisional bins, decision 2026-12-20-06 (not yet approved by a human).
             tone_group = TONE_GROUPS_MILK[tone_value] if tone_value is not None else None
         else:
-            device = "dermoscopy"
+            if "image_type" in row:
+                device_raw = _clean(row["image_type"])
+                if device_raw not in MILK_DEVICE:
+                    raise UnknownLabel(name, f"image_type={device_raw!r}")
+                device = MILK_DEVICE[device_raw]
+            else:
+                device = "dermoscopy"  # assumption (module docstring): ISIC 2019 is all dermoscopic
             tone_scale = tone_value = tone_group = None
 
         if d2 is not None and d2.startswith("Collision"):
@@ -379,6 +414,11 @@ def _archive_rows(name: str, raw: pd.DataFrame) -> list[dict[str, Any]]:
             if d3 not in table:
                 raise UnknownLabel(name, d3)
             kind, reason = table[d3]
+            # M5: the hierarchy must agree with the mapped subtype.
+            if d1 == "Malignant" and kind in (NONE, AK):
+                raise HierarchyConflict(name, d1, d3, kind)
+            if d1 == "Benign" and kind in (MEL, BCC, SCC):
+                raise HierarchyConflict(name, d1, d3, kind)
             records.append(_record(
                 dataset=name, image_id=image_id, lesion_id=lesion, patient_id=patient,
                 device=device, kind=kind, reason=reason, confirmed=confirmed,
@@ -387,22 +427,17 @@ def _archive_rows(name: str, raw: pd.DataFrame) -> list[dict[str, Any]]:
             ))
             continue
 
-        # diagnosis_3 missing. Only the benign diagnosis_2 groups seen in the real files map to
-        # NONE. Any other benign group raises; a non-benign diagnosis_1 is pending review.
-        label = f"(diagnosis_3 missing) {d2}"
-        if d1 == "Benign":
-            if d2 not in BENIGN_DX2_WHEN_DX3_MISSING:
-                raise UnknownLabel(name, label)
-            kind, reason, rule = NONE, None, "diagnosis_3 missing; diagnosis_1=Benign, diagnosis_2 whitelisted -> NONE"
-        else:
-            kind = EXCLUDE
-            reason = f"PENDING_REVIEW: {label}; diagnosis_1={d1}"
-            rule = "diagnosis_3 missing; not benign -> PENDING_REVIEW"
+        # diagnosis_3 missing. Only a whitelisted benign diagnosis_2 maps to NONE (H1: anything
+        # else raises and names diagnosis_1 and diagnosis_2; nothing goes to a pending category).
+        label = f"(diagnosis_3 missing) diagnosis_1={d1}; diagnosis_2={d2}"
+        if d1 != "Benign" or d2 not in BENIGN_DX2_WHEN_DX3_MISSING:
+            raise UnknownLabel(name, label)
         records.append(_record(
             dataset=name, image_id=image_id, lesion_id=lesion, patient_id=patient,
-            device=device, kind=kind, reason=reason, confirmed=confirmed,
+            device=device, kind=NONE, reason=None, confirmed=confirmed,
             tone_scale=tone_scale, tone_value=tone_value, tone_group=tone_group,
-            raw_label=label, rule=rule, source_columns=source,
+            raw_label=label, rule="diagnosis_3 missing; diagnosis_1=Benign, diagnosis_2 whitelisted -> NONE",
+            source_columns=source,
         ))
     return records
 
