@@ -15,7 +15,7 @@ tasks:
   11: {phase: 3, needs: [3, 9, 10], state: NOT_STARTED, note: "scope check uses DINOv2 features"}
   12: {phase: 3, needs: [10], state: NOT_STARTED}
   13: {phase: 3, needs: [3, 9], state: NOT_STARTED}
-  14: {phase: 3, needs: [2], state: NOT_STARTED, note: "templates on EXAMPLE data after 2; ISIC figures need 12"}
+  14: {phase: 3, needs: [2], state: IN_PROGRESS, note: "part A (style + F3-F11 on EXAMPLE data, F12 guard) started; explain.py, F12 sheet, F13 and ISIC versions need 10/12"}
   15: {phase: gate, needs: [4, 5, 6, 9, 10, 11, 12, 13, 14, "supervisor"], state: NOT_STARTED}
   16: {phase: 4, needs: [15], state: NOT_STARTED}
   17: {phase: 4, needs: [15], state: NOT_STARTED}
