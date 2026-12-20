@@ -57,3 +57,40 @@
   - the F6 waterfall arithmetic reads correctly (5.0 → −0.4 → +1.2 → +2.1 → 7.9);
   - the EXAMPLE stamp and population footer are on every figure.
 - Still needed after these fixes: the agent re-review, then the **human printed-size look**.
+
+## Cycle 2 (29ecbf8): visual fixes V1–V4
+- **Implementer:**
+  - Red job 23255: 28 failed, 6 passed.
+  - Jobs 23257 and 23258 failed; both fixed.
+  - Final job **23261**: figures 312 passed; make test 621 passed; check_tracked 115 files; COMPLETED 0:0.
+- **Disclosed extras:**
+  - F8's refer-everyone rows also show 100% referral.
+  - F5 and F10 have a wider gap between their two panels.
+  - The overlap test ignores tick labels that matplotlib does not draw.
+- **Orchestrator visual check** of the EXAMPLE PNGs for F4, F5, F8 and F10 (job 23261):
+  - V1: the F4 note no longer collides with the promise label, and the bins are even.
+  - V2: "100% (refer everyone)" appears in the referral panel, and the F5 text is clear of the promise line.
+  - V3: the F8 axis now reads "difference in miss rate (clinical − dermoscopy)".
+  - V4: the empty band is reduced.
+  - All four are resolved.
+- **Next:** an agent R14 re-review of 29ecbf8, which should also judge the overlap-test refinement, then merge. **The human printed-size look is still NOT DONE.**
+
+## Cycle 2 re-review (29ecbf8): CHANGES_REQUIRED; orchestrator rulings
+**Reviewer jobs** (logs under `~/skin-triage-run/review14b/`), all COMPLETED 0:0:
+- 23264: figures 312 passed.
+- 23265: make test 621 passed, 115 tracked files clean.
+- 23266: 16 mutants, 15 killed, 1 survived (mutant h, swapped F6 interval).
+- 23267: probes.
+
+The implementer's numbers reproduce. The overlap test's tick-label exclusion hides no label that matplotlib draws, so that refinement is accepted.
+
+Two normal repair cycles are used, so the orchestrator rules and authorises **one final narrow cycle**:
+- **F1 (high), accepted.** `_fit_inside` returns silently when text is still outside the figure. Re-measure after the loop and raise `ValueError`. Wrap or cap row labels, group names and the F8 contrast. Test with the reviewer's three long inputs.
+- **F2 (medium), accepted.** A copy of an EXAMPLE object with `example=False` draws unstamped. Compare content, not identity, and raise. Test with `deepcopy`.
+- **F3 (medium), accepted.** Pin the exact F6 referral text, so a swapped interval fails.
+- **F4, F5, F6, F7, F9 (low), accepted:** name the PDF test for what it checks; measure the rendered title gap; pin `match="finite"` for NaN and infinity; check explicitly that the F6 interval brackets the observed value; assert 300 dpi in the PNG.
+- **F8 (low), documentation only.** State in the F6 docstring that "observed" is derived from β plus the parts. Task 17 must pass its own observed rate and compare them.
+- **F10, F11:** no change.
+- `explain.py`, F12 and F13 are Task 14 part B, as planned.
+
+After the fix, the same reviewer checks these items only, then merge. **The human printed-size look is still NOT DONE.**

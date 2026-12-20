@@ -10,12 +10,12 @@ tasks:
   6:  {phase: 1, needs: [2, 3, "4-interface"], state: DONE, owner: statistics-engineer, review: review-06.md, merge: 59c3cce, note: "human stats reviewer should still see before Task 15"}
   7:  {phase: 2, needs: [1, 2, 3], state: DONE, owner: data-engineer, review: review-07.md, merge: 7c24960, note: "public datasets; regression 23228 green; licence questions with supervisor; DDI/MIDAS/F17k-C images await Task 1"}
   8:  {phase: 2, needs: [2, 7], state: AGENT_APPROVED, owner: data-engineer, review: review-08.md, merge: 60704a9, note: "agent R8 APPROVED (23164); regression 23166 green; human R8 pending (D8); decisions 06/07 provisional"}
-  9:  {phase: 2, needs: [7, 8], state: IN_PROGRESS, note: "started after 7 merged (7c24960); target split per provisional decision 08; Fitzpatrick split waits for images"}
-  10: {phase: 3, needs: [3, 9], state: NOT_STARTED}
+  9:  {phase: 2, needs: [7, 8], state: IMPLEMENTING, owner: data-engineer, branch: worktree-agent-a7ca84a2da5b1d6d8, note: "duplicate rule per provisional decision 09; target split per provisional 08; Fitzpatrick split waits for images"}
+  10: {phase: 3, needs: [3, 9], state: IMPLEMENTING, owner: task-implementer, note: "code and synthetic tests only (decision 10); no real extraction before task 9 approval and GPU smoke; PanDerm weights are Task 1.4"}
   11: {phase: 3, needs: [3, 9, 10], state: NOT_STARTED, note: "scope check uses DINOv2 features"}
   12: {phase: 3, needs: [10], state: NOT_STARTED}
   13: {phase: 3, needs: [3, 9], state: NOT_STARTED}
-  14: {phase: 3, needs: [2], state: IN_PROGRESS, note: "part A at d41a81b (job 23232 green) in R14 review; explain.py, F12 sheet, F13, F1/F2 and ISIC versions need 9/10/12; human printed-size check pending"}
+  14: {phase: 3, needs: [2], state: IN_PROGRESS, note: "part A at 29ecbf8 (job 23261 green) in R14 re-review; explain.py, F12 sheet, F13, F1/F2 and ISIC versions need 9/10/12; human printed-size check pending"}
   15: {phase: gate, needs: [4, 5, 6, 9, 10, 11, 12, 13, 14, "supervisor"], state: NOT_STARTED}
   16: {phase: 4, needs: [15], state: NOT_STARTED}
   17: {phase: 4, needs: [15], state: NOT_STARTED}
