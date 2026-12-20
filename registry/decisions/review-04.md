@@ -52,3 +52,16 @@ Four routes reached MONITOR wrongly, all through adversarial Python objects:
 One exception escaped `decide()` (a score whose `__float__` raises). The Decision validator accepted a NaN threshold.
 The refer-all check does run before min() on main, as the coordinator's probe showed.
 Fixes have been sent to the implementer. Task 4 stays APPROVED (statistics) but not DONE until this pass is closed and the human R4 signs.
+
+## Safety fixes and re-review: APPROVED
+- Fix commit 2ad61d2. Red run 23122: 27 failed. Fresh clone 23124: 204 passed, 69 files. Slow tests 23125: 2 passed.
+- Safety re-review, job **23127**: **APPROVED**. All 37 old probes and 26 new probes either refuse the bad input or refer; legitimate inputs still work.
+- Low note, accepted: a numpy `np.str_("PASS")` gate now gives ABSTAIN, because the gate must be an exact `str`. This is the safe direction.
+- Merged into main as **98ed9c4**.
+
+## Post-merge regression at 98ed9c4
+Job **23132** (CPU, rtx, cn02), a fresh clone of the main bundle. Log: `~/skin-triage-run/main/logs/regress-98ed9c4-23132.out`.
+`204 passed, 2 deselected in 34.56s`; `check_tracked: 72 tracked files, no violations`; MAKE_TEST_EXIT=0. Slow tests: `2 passed, 204 deselected`; MAKE_TEST_SLOW_EXIT=0. Job exit 0:0.
+
+## Status
+Approved by agents (statistics R4 and safety). **DONE is waiting on** the human statistics reviewer signing R4. That reviewer is to be named under D8.
