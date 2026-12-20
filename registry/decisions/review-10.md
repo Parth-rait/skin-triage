@@ -26,3 +26,8 @@
 - **crop_pct ruling:** 1.0, from the pinned weights' `config.json`. timm's registry default of 0.875 is not used.
 - **Mutants:** 11 of 12 killed. M5 survived: no test shows that the DINOv2 pin check is wired into loading. Returned to the implementer, together with the same check for PanDerm and for the checkpoint sha256.
 - Next: an independent code review, once a reviewer slot is free. The human data and code reviewer (D8) must also sign R10.
+
+## Wiring gap closed (2e70aaa), ready for review
+- Job 23316 (fresh clone): make test 369 passed; real-weights tests 3 passed; 121 tracked files clean; COMPLETED 0:0.
+- Mutants M5, M13, M14 and M15 (code pin and checkpoint checks for DINOv2 and PanDerm) are all killed by the tests aimed at them.
+- Job 23315 failed because `/home` had reached its file limit (decision 12), not because of the code.
