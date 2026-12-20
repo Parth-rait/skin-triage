@@ -483,7 +483,7 @@ def _draw_f7(plan: Plan, fig) -> None:
     percent_axis(ax_r)
     ax_r.set_xticks(list(xs))
     ax_r.set_xticklabels([r["stage"] for r in plan.rows])
-    ax_m.text(0.01, 0.98, plan.notes[0], transform=ax_m.transAxes, ha="left", va="top", fontsize=7)
+    ax_m.set_title(plan.notes[0], loc="left", fontsize=7)
 
 
 def _draw_f9(plan: Plan, fig) -> None:
