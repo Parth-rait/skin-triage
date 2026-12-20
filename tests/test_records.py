@@ -44,7 +44,7 @@ def _lesion_kwargs() -> dict:
 
 
 def test_decision_states_are_in_plan_order():
-    assert DECISION_STATES == EXPECTED_STATES
+    assert DECISION_STATES == ("REFER", "REFER_ALL", "MONITOR", "RETAKE", "OUT_OF_SCOPE", "ABSTAIN")
 
 
 @pytest.mark.parametrize("state", DECISION_STATES)
@@ -54,26 +54,50 @@ def test_t23_every_decision_state_survives_json_round_trip(state):
     assert restored == original
 
 
+@pytest.mark.parametrize("field", ["score", "reasons", "artifact"])
+def test_decision_requires_every_field(field):
+    kwargs = dict(state="RETAKE", score=None, reasons=[], artifact=None)
+    del kwargs[field]
+    with pytest.raises(ValidationError):
+        Decision(**kwargs)
+
+
 def test_unknown_decision_state_is_rejected():
     with pytest.raises(ValidationError):
         Decision(state="MAYBE", score=None, reasons=[], artifact=None)
 
 
-def test_decision_defaults():
-    decision = Decision(state="MONITOR", score=None)
-    assert decision.reasons == []
-    assert decision.score is None
-    assert decision.artifact is None
+@pytest.mark.parametrize("score", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_score_is_rejected(score):
+    with pytest.raises(ValidationError):
+        Decision(state="ABSTAIN", score=score, reasons=[], artifact=None)
 
 
-def test_decision_reasons_are_not_shared_between_instances():
-    first = Decision(state="MONITOR", score=None)
-    second = Decision(state="REFER", score=None)
-    first.reasons.append("x")
-    assert second.reasons == []
+@pytest.mark.parametrize("state", ["REFER", "MONITOR"])
+def test_refer_or_monitor_without_score_is_rejected(state):
+    with pytest.raises(ValidationError):
+        Decision(state=state, score=None, reasons=[], artifact=_artifact())
 
 
-def test_threshold_none_means_refer_everyone():
+@pytest.mark.parametrize("state", ["REFER", "MONITOR"])
+def test_refer_or_monitor_without_artifact_is_rejected(state):
+    with pytest.raises(ValidationError):
+        Decision(state=state, score=0.3, reasons=[], artifact=None)
+
+
+@pytest.mark.parametrize("state", ["REFER", "MONITOR"])
+def test_refer_or_monitor_without_threshold_is_rejected(state):
+    with pytest.raises(ValidationError):
+        Decision(state=state, score=0.3, reasons=[], artifact=_artifact(threshold=None))
+
+
+@pytest.mark.parametrize("state", ["REFER_ALL", "RETAKE", "OUT_OF_SCOPE", "ABSTAIN"])
+def test_other_states_need_no_score_or_artifact(state):
+    decision = Decision(state=state, score=None, reasons=["r"], artifact=None)
+    assert decision.state == state
+
+
+def test_threshold_none_is_allowed_on_artifact():
     assert _artifact(threshold=None).threshold is None
 
 
