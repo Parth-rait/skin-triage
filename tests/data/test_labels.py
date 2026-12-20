@@ -62,8 +62,9 @@ def test_t8_1_scc_family_is_scc_with_y1() -> None:
 def test_t8_2_actinic_keratosis_is_ak_train_only() -> None:
     isic = harmonise(
         "isic2019",
-        isic_frame({"isic_id": "ISIC_4", "diagnosis_1": "Malignant",
-                    "diagnosis_2": "Malignant epidermal proliferations",
+        # diagnosis_1 is Benign for AK, as in the real archive (M5 checks this hierarchy).
+        isic_frame({"isic_id": "ISIC_4", "diagnosis_1": "Benign",
+                    "diagnosis_2": "Benign epidermal proliferations",
                     "diagnosis_3": "Solar or actinic keratosis"}),
     )
     pad = harmonise("padufes20", pad_frame({"diagnostic": "ACK"}))
