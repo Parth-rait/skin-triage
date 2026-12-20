@@ -110,3 +110,84 @@ Judgement calls to confirm (recorded in the code's mapping tables and the Task 8
 3. **MILK10k tone groups**: `M:0-1`, `M:2-3`, `M:4-5` (decision 2026-12-20-06, PROVISIONAL, not yet approved by a human). The supervisor must confirm or change it before the preregistration is finalised and before Task 19.
 4. **PAD-UFES-20 lesion key**: `patient_id|lesion_id` (1,891 lesions) against plan 2.1's 1,641. Provisional under decision 2026-12-20-07; the supervisor must confirm it before Task 9 freezes the splits.
 5. **Fitzpatrick17k benign labels**: 103 benign or non-neoplastic labels mapped to NONE by explicit list. Each was checked against the file's `three_partition_label` (benign or non-neoplastic). The file has 114 distinct labels, all covered.
+
+---
+
+# Task 9: duplicates and splits (decision 2026-12-20-09, PROVISIONAL, not yet approved by a human)
+
+Date: 2026-12-20. Owner: Task 9. Status: **implementation done; the two builds are byte-identical (T9.6). Task 9 is not DONE until the leakage-auditor review (R9) is recorded.** Aggregate counts only. No image IDs, lesion IDs or rows are in this section. The split files in `registry/splits/` hold dataset identifiers (ISIC, MILK10k and PAD-UFES-20 IDs, lesion and patient IDs as they appear in those public datasets), and no DDI or MIDAS rows.
+
+Sources: `src/triage/data/dedupe.py` (verified duplicates), `src/triage/data/splits.py` (splits, leak check, build). Every number below is from the job named beside it.
+
+## Verified duplicates (SSIM evidence for every pHash match)
+
+| Quantity | Value | Job |
+|---|---:|---|
+| pHash matches within distance 4 (all pairs, including same lesion) | 2,637 (distance 0: 129; 2: 444; 4: 2,064) | 23275 and 23278 (same sha256 `bb229ae4…`) |
+| Cross-lesion matches (the 2,084 of the measurement) | 2,084 | 23275, 23278 |
+| Cross-lesion pairs passing SSIM at 0.90 / 0.93 / 0.95 / 0.96 | 55 / 43 / 40 / 39 | 23278 |
+| Cross-lesion pairs at 0.9619 (the measured minimum of resaves) | 39 | 23278 |
+| Cross-lesion SSIM median / 95th percentile | 0.7422 / 0.8697 | 23278 |
+| Verified pairs at SSIM ≥ 0.96 (all, same lesion and cross lesion) | 245 (230 same subtype, 15 different subtype, 0 with an excluded or unlabelled partner) | build 23282 |
+| Largest verified component (lesions joined by verified links alone; cap 5) | 2 lesions | build 23282 |
+
+The 0.96 cut admits the same 39 cross-lesion pairs as the 0.9619 cut, so no pair lies between 0.96 and 0.9619. The sweep was checked against the measurement (job 23262: 2,084 cross pairs; 39 at full recall; median 0.742; p95 0.870). All four match.
+
+## Contradictory duplicates (ruling 3)
+
+| Dataset | Pairs | Images excluded | Job |
+|---|---:|---:|---|
+| ISIC 2019 | 2 | 4 | 23282 |
+| PAD-UFES-20 | 13 | 26 | 23282 |
+| **Total** | **15** | **30** | 23282 |
+
+All 15 pairs are pixel-identical, as in the measurement (job 23262, `distance0`). Each excluded image has `usable_for = excluded` and `exclude_reason = contradictory_duplicate`. Subtype and label are unchanged. Other images of the same lesions stay.
+
+## Calibration counts (ISIC 2019 source split, seed 0; confirmed duplicate clusters)
+
+| Type | Clusters | Measurement before exclusions (job 23262, rule B) | Gate |
+|---|---:|---:|---|
+| MEL | 251 | 251 | |
+| BCC | 152 | 152 | |
+| SCC | 37 | 37 | SCC ≥ 30 passes (D6 not triggered) |
+
+Counts use the duplicate cluster (ruling 4). The after-exclusion figures equal the measurement's pre-exclusion figures for the same split. That equality is observed. The split membership of the four excluded ISIC images was not listed, so the reason for the equality is not verified.
+
+## H1: MILK10k confirmed cancers before and after verified matches
+
+| Step | MEL | BCC | SCC | Total | Job |
+|---|---:|---:|---:|---:|---|
+| Before verified matches (lesion-ID rule, the T9.2 definition) | 216 | 2,427 | 649 | **3,292** | 23282 (asserted equal to 216/2,427/649 in the build) |
+| After verified matches, counted by lesion ID | 216 | 2,427 | 649 | 3,292 | 23282 |
+| After verified matches, counted by duplicate cluster (ruling 4) | 216 | 2,422 | 649 | 3,287 | 23282 |
+
+No lesion was removed by verified matches alone (the lesion-ID set is unchanged). Five BCC lesion pairs share a MILK10k cluster, so cluster counting gives 3,287. The cluster count is the one the target split uses.
+
+## Other exclusions in the study flow (F1, `registry/splits/f1_study_flow.csv`)
+
+- ISIC 2019: atypical melanocytic neoplasm 1, collision 2, contradictory 4.
+- MILK10k: collision 32, melanoma metastasis 28.
+- PAD-UFES-20: contradictory 26 images (20 lesions, 10 patient-clusters).
+
+## PAD-UFES-20 (decision 2026-12-20-07: patient is the unit)
+
+- Images hashed 2,298; usable 2,272 after 26 contradictory exclusions.
+- Confirmed clusters by type (F2): MEL 36, BCC 646, SCC 140.
+- Target split draw 0: pool 1,115 images and test 1,157 images (job 23282).
+
+## ISIC 2019 patients (ruling 6)
+
+- Patients: 369. With more than one lesion: 30 (matches the measurement).
+- Patients spanning two or more source splits: **11**. The measurement under lesion-only grouping (rule A, job 23262) gave 16.
+- **Difference (5) not yet explained with evidence.** The candidate causes are the 18 verified ISIC-to-ISIC lesion links, which now put two lesions of one patient in one group, and the 4 excluded contradictory images. Neither was tested separately. The leakage auditor should look at this.
+- The leak check exempts ISIC patients only. Lesion and duplicate-cluster leaks still raise for ISIC (tests in `tests/data/test_splits.py`).
+
+## Build outputs and checks
+
+| Item | Value |
+|---|---|
+| Source split (ISIC 2019) | train 17,570; calib 3,943; test 3,811 (total 25,324; 7 ISIC images excluded: 1 atypical, 2 collision, 4 contradictory) |
+| Target draw 0 | MILK10k pool 4,330, test 4,372, unsplit 1,718 (shares a duplicate cluster with ISIC 2019); PAD-UFES-20 pool 1,115, test 1,157 |
+| Leak check | passed for the source split and for all 200 target draws of MILK10k and PAD-UFES-20 (job 23282 and 23283) |
+| T9.6 (decision 01) | Build A (job 23282, `…/derived/task9-build-A/`) and build B (job 23283, `…/derived/task9-build-B/`) give identical sha256 for all six files and `build_report.json` (`SHA256SUMS` in `registry/splits/SHA256SUMS.txt`) |
+| Seed | 0 (`configs/study.yaml` `seeds[0]`) |
