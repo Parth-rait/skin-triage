@@ -9,6 +9,7 @@ Definitions used for every table:
 - **Lesions** = unique `lesion_id` among those rows. ISIC images with no lesion ID count as one lesion each. PAD-UFES-20 lesions are keyed by (patient, lesion) (see the note on PAD).
 - **Confirmed** = biopsy or histopathology (`diagnosis_confirm_type == histopathology`, or PAD `biopsed == True`). A lesion counts as confirmed if any of its images is confirmed.
 - Actinic keratosis (AK) is a training-only negative (`y = 0`, `usable_for = train_only`), not a cancer.
+- **Filtering (M1):** excluded rows carry `subtype = NONE` (the Lesion Literal has no excluded value; records.py is unchanged). Every count must filter on `usable_for` or `y`, never on `subtype` alone. The tables below do this.
 
 ## ISIC 2019 (collection 65 archive JSON; no skin-tone field)
 
@@ -68,7 +69,7 @@ PAD-UFES-20 skin tone (Fitzpatrick, lesions):
 | V-VI | 0 | 2 | 2 | 3 | 3 |
 | unknown | 0 | 0 | 0 | 396 | 316 |
 
-**Note on PAD lesions:** `lesion_id` repeats across patients (1,641 distinct values; 1,891 distinct patient-lesion pairs, and 226 `lesion_id` values hold mixed diagnoses). The lesion key is `patient_id|lesion_id`, giving **1,891 lesions**. This confirms and corrects plan 2.1's 1,641, which is the bare `lesion_id` count. Accepted for Task 8 by the coordinator. **Task 9 should also split PAD-UFES-20 by patient** for the leak checks.
+**Note on PAD lesions (decision 2026-12-20-07, PROVISIONAL, not yet approved by a human):** `lesion_id` repeats across patients (1,641 distinct values; 1,891 distinct patient-lesion pairs, and 226 `lesion_id` values hold mixed diagnoses). The lesion key is `patient_id|lesion_id`, giving **1,891 lesions**. This corrects plan 2.1's 1,641, which is the bare `lesion_id` count. **Task 9 splits and clusters PAD-UFES-20 by `patient_id`**, so no patient crosses a split whichever lesion key is chosen.
 
 ## Fitzpatrick17k (labels only; images not yet available; never biopsy-confirmed)
 
@@ -94,11 +95,12 @@ Cancer totals by skin tone (MEL + BCC + SCC): I-II 958, III-IV 564, V-VI 143, un
 
 ## Labels needing human review
 
-**PENDING_REVIEW labels: none.** Every raw label in the four public datasets matched a rule in plan 3.3 or an explicit table entry. No label was dropped or sent to PENDING_REVIEW.
+**Unplaced labels: none.** Every raw label in the four public datasets matched a rule in plan 3.3 or an explicit table entry. An unplaced label raises `UnknownLabel` (H1); nothing is routed to a pending category or dropped.
 
 Judgement calls to confirm (recorded in the code's mapping tables and the Task 8 report):
 1. **Lentigo maligna** (Fitzpatrick17k, 83 images): mapped to MEL because plan 3.3 lists it there. The Task 8 brief listed it as an example of an ambiguous label. Reviewer to confirm.
-2. **Diagnosis_3 missing** (ISIC 2019: 253 images; MILK10k: 126 images = 63 lesions): mapped to NONE only when diagnosis_1 is "Benign" and diagnosis_2 is one of five benign groups (vascular, fibro-histiocytic, inflammatory or infectious, benign-other, exogenous). Any other benign group raises. Needed to reproduce the planned NONE counts (15,988 and 1,476). Reviewer to confirm.
+2. **Diagnosis_3 missing** (ISIC 2019: 253 images; MILK10k: 126 images = 63 lesions): mapped to NONE only when diagnosis_1 is "Benign" and diagnosis_2 is in a five-group whitelist. Where each group occurs: "Benign soft tissue proliferations - Vascular" on ISIC 2019 (253 images) and MILK10k (4 images); "Benign soft tissue proliferations - Fibro-histiocytic", "Inflammatory or infectious diseases", "Benign - Other" and "Exogenous" only on MILK10k. Any other diagnosis_2 raises, and a non-benign diagnosis_1 raises. The whitelist is kept as it is, and the human R8 reader decides. The planned NONE counts (15,988 and 1,476) depend on it.
+   Also for R8: the Fitzpatrick NONE entries include genetic and histiocytic conditions (for example neurofibromatosis, tuberous sclerosis, langerhans cell histiocytosis); the lesion-type reading of "not cancer" is for the reader to confirm.
 3. **MILK10k tone groups**: `M:0-1`, `M:2-3`, `M:4-5` (decision 2026-12-20-06, PROVISIONAL, not yet approved by a human). The supervisor must confirm or change it before the preregistration is finalised and before Task 19.
-4. **PAD-UFES-20 lesion key**: `patient_id|lesion_id` (1,891 lesions) against plan 2.1's 1,641. Needs a decision.
+4. **PAD-UFES-20 lesion key**: `patient_id|lesion_id` (1,891 lesions) against plan 2.1's 1,641. Provisional under decision 2026-12-20-07; the supervisor must confirm it before Task 9 freezes the splits.
 5. **Fitzpatrick17k benign labels**: 103 benign or non-neoplastic labels mapped to NONE by explicit list. Each was checked against the file's `three_partition_label` (benign or non-neoplastic). The file has 114 distinct labels, all covered.
