@@ -94,3 +94,16 @@ Two normal repair cycles are used, so the orchestrator rules and authorises **on
 - `explain.py`, F12 and F13 are Task 14 part B, as planned.
 
 After the fix, the same reviewer checks these items only, then merge. **The human printed-size look is still NOT DONE.**
+
+## Final narrow cycle (8a4d4ec): fixes green, two items returned by the orchestrator
+- **Implementer jobs** (logs under `~/skin-triage-run/task14/repair14A/logs/`):
+  - Red 23281: 21 failed, 329 passed.
+  - 23285, 23291 and 23294: failures fixed along the way.
+  - Final fresh clone 23299: figures 350 passed; make test 659 passed; 118 tracked files clean.
+  - Mutant h is now killed (2 failed).
+- The nine EXAMPLE PNGs are pixel-identical to the previous version, so the earlier visual check still holds.
+- **Accepted:** F1, F3, F4, F5 (gap bound 0.45 in), F6, F8, F9.
+- **Returned:**
+  - **F2:** the guard compares labels too, so example data with only a new `population` still draws unstamped. It must compare the plotted data and ignore labels.
+  - **F7:** the code has no explicit check that the F6 interval contains the observed value; only a test on the example was added.
+- Next: these two items, then the independent reviewer, then merge.
