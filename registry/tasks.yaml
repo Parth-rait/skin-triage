@@ -5,9 +5,9 @@ tasks:
   1:  {phase: 0, needs: [], state: BLOCKED_HUMAN, owner: orchestrator+user, note: "checklist + DRAFT prereg by agent; registrations, reviewers, supervisor are human"}
   2:  {phase: 0, needs: [], state: DONE, owner: task-implementer, review: review-02.md, merge: f25842b, note: "CI run BLOCKED_HUMAN (no remote)"}
   3:  {phase: 0, needs: [], state: APPROVED, owner: hpc-engineer, review: review-03.md, merge: 46d65ec, note: "env approved; GPU smoke 23054 queued -> not DONE until T3.1-T3.3 run; human R3 pending D8"}
-  4:  {phase: 1, needs: [2, 3], state: IMPLEMENTING, owner: statistics-engineer}
-  5:  {phase: 1, needs: [4], state: NOT_STARTED}
-  6:  {phase: 1, needs: [2, 3, "4-interface"], state: IMPLEMENTING, owner: statistics-engineer, note: "bootstrap takes fit= ; default imports fit_threshold lazily"}
+  4:  {phase: 1, needs: [2, 3], state: CHANGES_REQUIRED, owner: statistics-engineer, review: review-04.md, merge: cd95535, note: "stats APPROVED; safety-review fixes in progress; human R4 pending D8"}
+  5:  {phase: 1, needs: [4], state: REVIEW_PENDING, owner: statistics-engineer}
+  6:  {phase: 1, needs: [2, 3, "4-interface"], state: DONE, owner: statistics-engineer, review: review-06.md, merge: 59c3cce, note: "human stats reviewer should still see before Task 15"}
   7:  {phase: 2, needs: [1, 2, 3], state: NOT_STARTED, note: "raw staging of public data started early on user instruction 2026-12-20"}
   8:  {phase: 2, needs: [2, 7], state: NOT_STARTED, note: "synthetic-label tests may start after 2; T8.6/T8.7 need 7"}
   9:  {phase: 2, needs: [7, 8], state: NOT_STARTED}

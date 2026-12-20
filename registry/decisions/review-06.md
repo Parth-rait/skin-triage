@@ -32,3 +32,7 @@
 - The study code (Tasks 16–17) must pass `lesion_id` as the cluster column. R16 and R17 must check this.
 - pyproject.toml does not declare numpy, scipy or pandas. The orchestrator fixes this at integration.
 - Process deviation: the implementer ran one Mac `python3` text edit (`process-deviations.md`).
+
+## Post-merge regression
+Job **23114** (CPU, rtx), a fresh clone of main at 7a85ba3 (Tasks 2, 3, 4 and 6 merged, plus the declared dependencies). Log: `~/skin-triage-run/main/logs/main-regress-7a85ba3-23114.out`.
+`186 passed, 2 deselected in 33.14s`; `check_tracked: 69 tracked files, no violations`; EXIT=0. Slow tests: `2 passed`; SLOW_EXIT=0.
