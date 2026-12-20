@@ -22,3 +22,8 @@ Each entry is a breach of the project's operating rules that an agent disclosed 
 - **Rule:** the login node runs no Python. It allows only ls, cat, git, mkdir, checks of a few seconds, and network fetches.
 - **What happened:** the implementer self-reported short analysis one-liners on raw metadata files earlier in Task 8. All counts and tests in review-08 come from Slurm jobs (23140–23163).
 - **Impact:** none on any reported result. This is the fifth agent slip involving Python outside Slurm. Every brief now repeats both rules: no Python on the Mac, no Python on the login node.
+
+## 2026-12-20: Task 9 implementer ran `python3 -c 1` on the Mac, and archive listings on the login node
+- **What happened:** the agent self-reported one no-op `python3 -c 1` on the Mac, and `unzip -l` and `tar tf` listings on the login node. Listing a multi-GB tar is not a check of a few seconds.
+- **Impact:** none on any result. Every hash, count and test came from Slurm jobs 23233–23253.
+- **Count:** this is the sixth agent slip. Briefs now name `python3 -c` and archive listings explicitly.
