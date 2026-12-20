@@ -156,33 +156,69 @@ def build(plan: Plan, draw: Callable) -> plt.Figure:
     if plan.example:
         fig.text(0.98, 0.99, "EXAMPLE", ha="right", va="top", fontsize=9, fontweight="bold")
     fig.text(0.02, 0.01, footer, ha="left", va="bottom", fontsize=FOOTER_FONT)
+    height_in = fig.get_size_inches()[1]  # a draw function may have grown the figure for wrapped labels (F1)
     top_in = title_lines * TITLE_FONT * 1.25 / 72 + TITLE_GAP_IN
     bottom_in = footer_lines * FOOTER_FONT * 1.25 / 72 + 0.08
-    _fit_inside(fig, (0, bottom_in / plan.height, 1, 1 - top_in / plan.height))
+    _fit_inside(fig, (0, bottom_in / height_in, 1, 1 - top_in / height_in))
     return fig
+
+
+OVERFLOW_TOL_PX = 0.5  # the edge tolerance the bounding-box tests use
+
+
+def _overflow(fig: plt.Figure) -> tuple[float, float, float, float]:
+    """Largest distance (px) by which visible text lies past the left, right, bottom and top edges."""
+    width, height = fig.bbox.width, fig.bbox.height
+    renderer = fig.canvas.get_renderer()
+    left = right = bottom = top = 0.0
+    for t in fig.findobj(Text):
+        if t.get_visible() and t.get_text().strip():
+            box = t.get_window_extent(renderer)
+            left = max(left, -box.x0)
+            right = max(right, box.x1 - width)
+            bottom = max(bottom, -box.y0)
+            top = max(top, box.y1 - height)
+    return left, right, bottom, top
 
 
 def _fit_inside(fig: plt.Figure, rect: tuple[float, float, float, float]) -> None:
     """Lay out the axes, then shrink the layout box until every text box lies inside the figure.
 
     tight_layout can leave an edge tick label a few pixels outside the figure, so this measures and corrects.
+    After the last correction it measures again and raises if text still lies outside (F1).
     """
     width = fig.bbox.width
     left, bottom, right, top = rect
     for _ in range(6):
         fig.tight_layout(rect=(left, bottom, right, top), w_pad=2.5)  # w_pad: room between side-by-side panels
         fig.canvas.draw()
-        renderer = fig.canvas.get_renderer()
-        over_left = over_right = 0.0
-        for t in fig.findobj(Text):
-            if t.get_visible() and t.get_text().strip():
-                box = t.get_window_extent(renderer)
-                over_left = max(over_left, -box.x0)
-                over_right = max(over_right, box.x1 - width)
-        if over_left <= 0 and over_right <= 0:
+        over_left, over_right, over_bottom, over_top = _overflow(fig)
+        if max(over_left, over_right, over_bottom, over_top) <= 0:
             return
         left += (over_left + 1) / width
         right -= (over_right + 1) / width
+    fig.tight_layout(rect=(left, bottom, right, top), w_pad=2.5)
+    fig.canvas.draw()
+    over = _overflow(fig)
+    if max(over) > OVERFLOW_TOL_PX:
+        raise ValueError(
+            "text still lies outside the figure after layout "
+            f"(overflow in px: left, right, bottom, top = {tuple(round(v, 1) for v in over)}); shorten or wrap it"
+        )
+
+
+ROW_LABEL_FRAC = 0.22  # a row label may take this share of the figure width before it wraps (F1)
+AXIS_LABEL_FRAC = 0.45  # an axis label may take this share (it sits under the wider left panel)
+MAX_LABEL_LINES = 6
+
+
+def fit_label(fig: plt.Figure, text: str, fontsize: float, what: str, max_frac: float) -> str:
+    """The text unchanged if it fits in max_frac of the figure width; otherwise word-wrapped to that width.
+
+    Raises if a word is wider than that, or if the wrapped label needs more than MAX_LABEL_LINES lines.
+    """
+    wrapped = _wrap(fig, text, fontsize, fig.bbox.width * max_frac, MAX_LABEL_LINES, what)
+    return text if "\n" not in wrapped else wrapped
 
 
 def save(fig: plt.Figure, plan: Plan, out: Path) -> Path:

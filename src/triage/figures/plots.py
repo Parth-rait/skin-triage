@@ -16,6 +16,7 @@ Input rules:
 from __future__ import annotations
 
 import math
+import numbers
 from pathlib import Path
 
 import numpy as np
@@ -26,7 +27,10 @@ from triage.figures.style import (
     COLOURS,
     DOUBLE_IN,
     SINGLE_IN,
+    AXIS_LABEL_FRAC,
+    ROW_LABEL_FRAC,
     Plan,
+    fit_label,
     model_colour,
     percent_axis,
     promised_label,
@@ -211,14 +215,50 @@ def _text_field(result, key: str) -> str:
     return value.strip()
 
 
+def _same_content(a, b) -> bool:
+    """Content equality for figure inputs: NaN equals NaN, frames compare by values, a type mismatch is unequal."""
+    if isinstance(a, pd.DataFrame) or isinstance(b, pd.DataFrame):
+        return (isinstance(a, pd.DataFrame) and isinstance(b, pd.DataFrame) and a.equals(b)
+                and _same_content(dict(a.attrs), dict(b.attrs)))
+    if isinstance(a, dict) or isinstance(b, dict):
+        return (isinstance(a, dict) and isinstance(b, dict) and a.keys() == b.keys()
+                and all(_same_content(a[k], b[k]) for k in a))
+    if isinstance(a, (list, tuple)) or isinstance(b, (list, tuple)):
+        return (isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)) and len(a) == len(b)
+                and all(_same_content(x, y) for x, y in zip(a, b)))
+    if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
+        try:
+            return bool(np.array_equal(np.asarray(a), np.asarray(b), equal_nan=True))
+        except TypeError:  # non-numeric arrays have no NaN to compare
+            return bool(np.array_equal(np.asarray(a), np.asarray(b)))
+    if isinstance(a, numbers.Real) and isinstance(b, numbers.Real):
+        fa, fb = float(a), float(b)
+        return (math.isnan(fa) and math.isnan(fb)) or fa == fb
+    return type(a) is type(b) and bool(a == b)
+
+
+def _without_flag(mapping) -> dict:
+    return {k: v for k, v in mapping.items() if k != "example"}
+
+
+def _is_copy_of_example(result, example) -> bool:
+    """True when `result` equals a module EXAMPLE object in every field except the example flag."""
+    if isinstance(result, pd.DataFrame) != isinstance(example, pd.DataFrame):
+        return False
+    if isinstance(result, pd.DataFrame):
+        return result.equals(example) and _same_content(_without_flag(result.attrs), _without_flag(example.attrs))
+    return _same_content(_without_flag(result), _without_flag(example))
+
+
 def _common(result) -> dict:
     """The fields every Plan needs. Checked before anything is drawn.
 
-    A module EXAMPLE_* object can never be drawn as a real result: passing one with example=False raises.
+    A copy of a module EXAMPLE_* object that differs only in example=False is refused (F2): it would draw unstamped.
+    A real input with any different value is allowed.
     """
     example = example_flag(result)
-    if not example and any(result is ex for ex in _EXAMPLE_OBJECTS):
-        raise ValueError("an EXAMPLE_* input must keep example=True; build a real result as its own object")
+    if not example and any(_is_copy_of_example(result, ex) for ex in _EXAMPLE_OBJECTS):
+        raise ValueError("an EXAMPLE_* input must keep example=True; build a real result with its own values")
     return {
         "title": _text_field(result, "title"),
         "population": _text_field(result, "population"),
@@ -298,6 +338,9 @@ def waterfall_bars(result: dict) -> list[tuple[str, float, str]]:
 
     Every part, the observed interval and the referral rate must be finite. A NaN part raises, and so does a
     gap between the parts and the excess above 1e-9.
+
+    The "observed" bar is derived here as beta plus the excess; it is not an independent measurement. Task 17
+    must pass its own observed miss rate and compare it with this bar, rather than trusting the bar.
     """
     _common(result)
     numeric = _PARTS + ("observed_low", "observed_high", "n_pos") + _REF
@@ -512,6 +555,12 @@ def _draw_f4(plan: Plan, fig) -> None:
     ax_r.set_title(plan.notes[0], loc="left", fontsize=7)  # the note sits on the lower panel, clear of the promise label
 
 
+# Room for wrapped row labels (F1): one 7 pt text line, the padding between rows, and the title, footer and axis space.
+LABEL_LINE_IN = 7 * 1.25 / 72
+ROW_PAD_IN = 0.10
+FRAME_IN = 0.8
+
+
 def _draw_dots(plan: Plan, fig, *, promise: bool = False, zero_line: bool = False) -> None:
     """Horizontal dots with intervals (left panel) and the referral rate with its interval beside them (right)."""
     ax_m, ax_r = fig.subplots(1, 2, sharey=True, gridspec_kw={"width_ratios": [2, 1]})
@@ -539,11 +588,19 @@ def _draw_dots(plan: Plan, fig, *, promise: bool = False, zero_line: bool = Fals
             ax_m.plot([row["points"][0]["estimate"], row["points"][1]["estimate"]],
                       [y + offsets[0], y + offsets[1]], color=COLOURS["grey"], lw=0.8, zorder=0)
     ax_m.set_yticks(ys)
-    ax_m.set_yticklabels([r["label"] for r in plan.rows])
+    labels = [fit_label(fig, r["label"], 7, "row label", ROW_LABEL_FRAC) for r in plan.rows]
+    ax_m.set_yticklabels(labels)
+    # A wrapped row label needs more room than a one-line row. Grow the figure only when it needs it (F1),
+    # so figures whose labels are one line keep their size.
+    most_lines = max(label.count("\n") + 1 for label in labels)
+    width_in, height_in = fig.get_size_inches()
+    need_in = n * (most_lines * LABEL_LINE_IN + ROW_PAD_IN) + FRAME_IN
+    if need_in > height_in:
+        fig.set_size_inches(width_in, need_in)
     ax_m.set_ylim(-0.7, n - 0.3)
     ax_r.set_ylim(-0.7, n - 0.3)
-    ax_m.set_xlabel(plan.panels[0])
-    ax_r.set_xlabel(plan.panels[1])
+    ax_m.set_xlabel(fit_label(fig, plan.panels[0], 8, "axis label", AXIS_LABEL_FRAC))
+    ax_r.set_xlabel(fit_label(fig, plan.panels[1], 8, "axis label", AXIS_LABEL_FRAC))
     percent_axis(ax_m, "x")
     percent_axis(ax_r, "x")
     if zero_line:
