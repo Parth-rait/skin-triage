@@ -1,0 +1,18 @@
+# sha256 of raw files staged on the Plaksha cluster under /scratch/parth.rait.pg26/triage/raw/
+# Written by slurm/download_raw.sh on 2026-12-20 (login-node run, master1). Checksums only, no data.
+# Paths are relative to raw/. Check a file with: cd <raw root> && sha256sum -c <(grep -v '^#' <this file> | grep -v isic_api)
+# The two isic_api lines are sha256 of the concatenated JSON pages (page_0000.json ... in page order),
+# not of a single file. The page files themselves stay on scratch.
+5075020b720c8f1b9b7f3ff85326c55ce0435e5906c41fbd338994feef886df1  isic2019/ISIC_2019_Training_Input.zip
+aa88e9638fe4df9ef330dc4ba22fa4bd475c44af692fffb870c73091ab25cdcd  isic2019/ISIC_2019_Training_GroundTruth.csv
+d93994a8ed201d474de9a7af7e17ec30929cbc4a5220659ecbde17cbe83e9316  isic2019/ISIC_2019_Training_Metadata.csv
+f4e0a8643965438be4a432b2c6bc987a7fcfa2c0bc36a9e3ece01a2f52c9cb29  milk10k/MILK10k_Training_Input.zip
+081c88f274fe560c679b507f4400cc329edd3e28a53437048092fd860dc1cf1c  milk10k/MILK10k_Training_Metadata.csv
+14d12d1b8c13d48e0068d70cfaed884b28691394019fb00339c41063bc749b5e  milk10k/MILK10k_Training_Supplement.csv
+82059a9351efbbc74ac028ab221c17a4838dd4ba8cbbaaf79f51ce3a435ea29c  milk10k/MILK10k_Training_GroundTruth.csv
+eeaf12f3dcd5cdd14ae88ad88b7b8dc334db4656d9c02b1060e7e022aaddb895  milk10k/MILK10k_Test_Input.zip
+a5c5ab90a27de9d02eeee20a98d2ac7cc2c2aa94fe41b5f1219401a7516d1a29  milk10k/MILK10k_Test_Metadata.csv
+851dfaabf1791c2a8b1c2957619f3e0673cf0002f4ce924a5c02d185c7d4a1cd  fitzpatrick17k/fitzpatrick17k.csv
+bfc28411147693a910b2b409bf449f4f6e61002f29926626eab3589c442fd219  fitzpatrick17k/Fitzpatrick17k-C.csv
+d55c5ca4e9790de59237d6b1684764391cc88ca8a9577acc14a71b80cd95ffcb  isic_api/collection_65 (concatenated page_*.json; 254 pages, 25331 images)
+bd2b414c687d2401be09442bc771019a8c59539d5a0abd5e5a9db013b17679d8  isic_api/collection_425 (concatenated page_*.json; 105 pages, 10480 images)
