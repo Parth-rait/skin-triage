@@ -60,3 +60,45 @@
 4. DDI: clause 1 (personal use) and clause 3 (individual registration), given shared scratch and agents. Who accepts?
 5. DDI clause 7 (not for diagnosis or patient care) and the Task 21 research app.
 6. MIDAS: who reads and accepts the Redivis terms?
+
+## Cycle 1 (05341ac code; e602b42 card line): CHANGES_REQUIRED (PAD card; 2 small items)
+**Implementer:**
+- Red job 23210 (F10).
+- Fresh clone, job 23211: 308 passed; check_tracked 108 files; verify fails on 0 of the 4 tars; milk10k, padufes20 and fitzpatrick17k_c rebuild identically; the F5 mutant is caught.
+- The isic2019 rebuild in job 23211 raised `OSError: [Errno 14] Bad address`. In job 23214, two retries were both byte-identical to the canonical tar.
+
+**Reviewer job 23217** (own fresh clone; log `~/skin-triage-run/review7/logs/r7_cycle1-23217.out`, COMPLETED 0:0):
+- make test: 308 passed, 10 deselected; check_tracked 108 files, no violations.
+- verify(): 0 of 4 tars fail.
+- Three rebuilds byte-identical.
+- The F5 mutant (os.replace bypass) is caught; the F10 mutant (allowlist disabled) is caught; a synthetic `.png` member raises DownloadError.
+- Checksum files, tars and `restricted` values unchanged.
+
+**Licence quotes,** checked against the reviewer's raw login-node copies: F1 (Zenodo and README), F2 (DDI clauses and governing law) and F6 (AIMI) all match.
+
+**Errno 14:** the failure was at `open(out, "wb")` (EFAULT on a Lustre /scratch client), not in the data or code. The failure path is safe: `.part` was removed, nothing was promoted, and the canonical tar is unchanged and verified. **Ruling:** no code change. If it recurs, keep the log and tell the cluster admins.
+
+**Required:**
+1. **PAD card (F8) is wrong.** The static Mendeley HTML does contain the licence ("Licence / CC BY 4.0", the JSON-LD `license` with url `http://creativecommons.org/licenses/by/4.0`, and the full name "Creative Commons Attribution 4.0 International"), datePublished 2020-07-07 and DOI 10.17632/zr7vgbcyr2.1. Quote these and remove the "not quotable" and "not in static copy" claims. "Data in Brief 2020" stays unverified.
+2. ISIC card line 5: say "raised OSError at open(out, 'wb')", not "on write".
+3. Add an explicit `.png` member case to the zip-member tests, plus one docstring line noting that sidecar names are accepted at any depth.
+
+## Cycle 2 (6939971): fixes accepted, merged
+- **Implementer job 23222** (fresh clone, COMPLETED 0:0; log `~/skin-triage-run/task7/logs/task7-c1-23222.out`):
+  - make test: 309 passed, 10 deselected; check_tracked 108 files clean;
+  - verify(): 0 of 4 tars fail;
+  - the allowlist-disabled mutant fails the new `.png` test and the unknown-member test.
+- **Orchestrator check:**
+  - The diff contains only the three required items: the PAD card, ISIC card line 5, and the `.png` test plus a docstring line.
+  - On the login node, `grep -F` on the implementer's raw copy `~/skin-triage-run/task7/licence/mendeley_raw.html` (sha256 prefix 6ef1e0f8e0b95e3b, matching the card) finds every quoted string: the JSON-LD licence 1×, `full_name` 1×, `datePublished` 1×, DOI 10.17632/zr7vgbcyr2.1 4×, article DOI 1×, `Licence</h2>` 1×.
+  - These match the reviewer's own cycle-0 raw copy.
+- **Merged into main as 7c24960.** Post-merge regression job **23228** (log `~/skin-triage-run/main/logs/regress-7c24960-23228.out`):
+  - make test: 309 passed, 10 deselected; check_tracked 108 files, no violations;
+  - make test-slow: 5 passed;
+  - make test-real: 5 passed;
+  - COMPLETED 0:0.
+
+## Status
+- **R7 APPROVED at agent level; Task 7 DONE** for the four public datasets. R7 is the data reviewer, and plan R7 asks for no human reader.
+- **Licence questions** stay open for the supervisor; they do not block Task 9.
+- DDI, MIDAS and the Fitzpatrick17k-C images are added when access arrives.

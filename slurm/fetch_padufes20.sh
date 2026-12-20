@@ -10,7 +10,7 @@
 # Output: /scratch/$USER/triage/raw/padufes20/zr7vgbcyr2-1.zip
 #
 # Run from the login node in the background:
-#   cd "$HOME/skin-triage-run/data"
+#   cd "$HOME/skin-triage-run/<branch>"   (the repo clone on the cluster)
 #   setsid nohup bash slurm/fetch_padufes20.sh > logs/fetch_padufes20.log 2>&1 < /dev/null &
 
 set -u
@@ -26,7 +26,8 @@ PREFIX=(nice -n 19)
 if command -v ionice >/dev/null 2>&1; then PREFIX=(nice -n 19 ionice -c3); fi
 
 mkdir -p "${DIR}" || exit 2
-touch "${SUMS}"
+# No touch of ${SUMS}: an empty SHA256SUMS.txt was left behind by an earlier run (review-data-staging, note c).
+# The line is appended only when a new archive is fetched.
 
 if [[ -e "${DEST}" ]]; then
   if [[ "$(stat -c %s "${DEST}")" == "${EXPECTED_BYTES}" ]]; then
