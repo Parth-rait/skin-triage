@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from triage.data.labels import LESION_FIELDS, UnknownLabel, harmonise
+from triage.data.labels import LESION_FIELDS, HierarchyConflict, UnknownLabel, harmonise
 from triage.records import Lesion
 
 from .fixtures_labels import fitz_frame, isic_frame, milk_frame, pad_frame
@@ -28,6 +28,9 @@ def _row(df: pd.DataFrame, i: int = 0) -> pd.Series:
 # ---- T8.1: Bowen's / SCC in situ / keratoacanthoma are SCC, y = 1 -----------------
 
 def test_t8_1_scc_family_is_scc_with_y1() -> None:
+    # M3 (review 08): in the ISIC Archive taxonomy, Bowen's disease is the label
+    # "Squamous cell carcinoma in situ" (MILK10k). No separate "Bowen's disease" label is
+    # invented in any map. The keratoacanthoma and SCC NOS cases are tested alongside it.
     isic = harmonise(
         "isic2019",
         isic_frame(
@@ -119,16 +122,35 @@ def test_t8_4_unseen_fitzpatrick_and_pad_labels_raise() -> None:
         harmonise("padufes20", pad_frame({"diagnostic": "XYZ"}))
 
 
-def test_t8_4_unseen_malignant_milk_label_is_pending_not_dropped() -> None:
-    out = harmonise(
-        "milk10k",
-        milk_frame({"diagnosis_3": None, "diagnosis_1": "Malignant",
-                    "diagnosis_2": "Some unplaced malignant group"}),
-    )
-    row = _row(out)
-    assert row["usable_for"] == "excluded"
-    assert row["exclude_reason"].startswith("PENDING_REVIEW")
-    assert len(out) == 1
+def test_t8_4_missing_diagnosis_3_with_non_benign_d1_raises_naming_it() -> None:
+    # H1 (review 08): not PENDING_REVIEW. Anything unplaced raises and names diagnosis_1 and _2.
+    with pytest.raises(UnknownLabel, match="diagnosis_1=Malignant; diagnosis_2=Some unplaced malignant group"):
+        harmonise(
+            "milk10k",
+            milk_frame({"diagnosis_3": None, "diagnosis_1": "Malignant",
+                        "diagnosis_2": "Some unplaced malignant group"}),
+        )
+
+
+def test_m1_every_exclusion_reason_is_y_none_and_excluded() -> None:
+    # M1 (review 08): excluded rows keep y None and usable_for "excluded", for every reason.
+    cases = [
+        ("isic2019", isic_frame({"diagnosis_3": None, "diagnosis_1": "Benign",
+                                 "diagnosis_2": "Collision - Only benign proliferations"}), "collision"),
+        ("milk10k", milk_frame({"diagnosis_3": None, "diagnosis_1": "Malignant",
+                                "diagnosis_2": "Collision - At least one malignant proliferation"}), "collision"),
+        ("milk10k", milk_frame({"diagnosis_3": "Melanoma metastasis"}), "metastasis"),
+        ("isic2019", isic_frame({"diagnosis_3": "Atypical melanocytic neoplasm",
+                                 "diagnosis_1": "Indeterminate"}), "atypical melanocytic"),
+        ("fitzpatrick17k", fitz_frame({"label": "mycosis fungoides"}), "mycosis fungoides"),
+        ("fitzpatrick17k", fitz_frame({"label": "kaposi sarcoma"}), "kaposi sarcoma"),
+    ]
+    for name, frame, keyword in cases:
+        out = harmonise(name, frame)
+        row = _row(out)
+        assert row["usable_for"] == "excluded", keyword
+        assert row["y"] is None or pd.isna(row["y"]), keyword
+        assert keyword in row["exclude_reason"], keyword
 
 
 def test_ddi_and_midas_are_not_mapped_yet() -> None:
@@ -271,6 +293,73 @@ def test_unseen_benign_diagnosis_2_with_missing_diagnosis_3_raises() -> None:
         )
 
 
+# ---- M5: diagnosis_1 must agree with the mapped subtype ----------------------------
+
+@pytest.mark.parametrize("d3", ["Nevus", "Solar or actinic keratosis", "Seborrheic keratosis"])
+def test_m5_malignant_d1_never_maps_to_not_cancer(d3: str) -> None:
+    with pytest.raises(HierarchyConflict):
+        harmonise("isic2019", isic_frame({"diagnosis_1": "Malignant", "diagnosis_3": d3}))
+
+
+@pytest.mark.parametrize("d3", ["Basal cell carcinoma", "Melanoma Invasive", "Squamous cell carcinoma, NOS"])
+def test_m5_benign_d1_never_maps_to_cancer(d3: str) -> None:
+    with pytest.raises(HierarchyConflict):
+        harmonise("isic2019", isic_frame({"diagnosis_1": "Benign", "diagnosis_3": d3}))
+
+
+def test_m5_consistent_hierarchy_is_accepted() -> None:
+    out = harmonise(
+        "isic2019",
+        isic_frame({"diagnosis_1": "Malignant", "diagnosis_3": "Basal cell carcinoma"},
+                   {"diagnosis_1": "Benign", "diagnosis_3": "Nevus"}),
+    )
+    assert list(out["subtype"]) == ["BCC", "NONE"]
+
+
+# ---- L1: pd.NA is missing -------------------------------------------------------------
+
+def test_l1_clean_treats_pd_na_none_nan_as_missing() -> None:
+    from triage.data.labels import _clean
+
+    assert _clean(pd.NA) is None
+    assert _clean(None) is None
+    assert _clean(float("nan")) is None
+    assert _clean("   ") is None
+    assert _clean(" Nevus ") == "Nevus"
+
+
+def test_l1_pd_na_diagnosis_3_is_treated_as_missing() -> None:
+    out = harmonise(
+        "isic2019",
+        isic_frame({"diagnosis_3": pd.NA, "diagnosis_1": "Benign",
+                    "diagnosis_2": "Benign soft tissue proliferations - Vascular"}),
+    )
+    row = _row(out)
+    assert row["subtype"] == "NONE" and row["y"] == 0
+    assert "<NA>" not in str(row["raw_label"])
+
+
+# ---- L2: ISIC device from the archive's image_type field --------------------------------
+
+def test_l2_isic_device_comes_from_image_type_when_present() -> None:
+    out = harmonise(
+        "isic2019",
+        isic_frame({"image_type": "clinical: close-up"}, {"image_type": "dermoscopic"}),
+    )
+    assert list(out["device"]) == ["clinical", "dermoscopy"]
+
+
+def test_l2_isic_unknown_image_type_raises() -> None:
+    with pytest.raises(UnknownLabel, match="telepathy"):
+        harmonise("isic2019", isic_frame({"image_type": "telepathy"}))
+
+
+def test_l2_isic_without_image_type_column_is_dermoscopy_by_assumption() -> None:
+    # Assumption (documented in labels.py): every ISIC 2019 image is dermoscopic.
+    out = harmonise("isic2019", isic_frame({"isic_id": "ISIC_55"}))
+    assert _row(out)["device"] == "dermoscopy"
+
+
 def test_benign_missing_diagnosis_3_is_none_by_hierarchy() -> None:
     out = harmonise(
         "isic2019",
@@ -295,6 +384,7 @@ def _isic_collection_frame(collection: str) -> pd.DataFrame:
             clin = item["metadata"].get("clinical", {})
             rows.append({
                 "isic_id": item["isic_id"],
+                "image_type": item["metadata"].get("acquisition", {}).get("image_type"),
                 "lesion_id": clin.get("lesion_id"),
                 "patient_id": clin.get("patient_id"),
                 "diagnosis_1": clin.get("diagnosis_1"),
@@ -306,7 +396,8 @@ def _isic_collection_frame(collection: str) -> pd.DataFrame:
 
 
 def _milk_frame() -> pd.DataFrame:
-    truth = _isic_collection_frame("425")
+    # MILK device and tone come from the MILK10k metadata CSV, not from the archive JSON.
+    truth = _isic_collection_frame("425").drop(columns=["image_type"])
     meta = pd.read_csv(RAW / "milk10k" / "MILK10k_Training_Metadata.csv", dtype=str)
     meta = meta[["isic_id", "image_type", "skin_tone_class"]]
     joined = truth.merge(meta, on="isic_id", how="inner", validate="one_to_one")
@@ -341,3 +432,60 @@ def test_t8_7_real_milk10k_lesion_counts() -> None:
     assert (per_lesion == 1).all().all(), "a lesion has conflicting labels across images"
     counts = _lesion_counts(out)
     assert counts == {"MEL": 436, "BCC": 2522, "SCC": 653, "AK": 123, "NONE": 1476, "excluded": 30}
+
+
+@pytest.mark.real
+def test_l2_real_isic2019_archive_image_type_is_dermoscopic() -> None:
+    # L2 assumption check: the archive field agrees with the device rule.
+    raw = _isic_collection_frame("65")
+    assert len(raw) == 25331
+    assert set(raw["image_type"].unique()) == {"dermoscopic"}
+
+
+def _fitz_real() -> pd.DataFrame:
+    return pd.read_csv(RAW / "fitzpatrick17k" / "fitzpatrick17k.csv", dtype=str, keep_default_na=False)
+
+
+def _pad_real() -> pd.DataFrame:
+    import zipfile
+
+    with zipfile.ZipFile(RAW / "padufes20" / "zr7vgbcyr2-1.zip") as archive:
+        with archive.open("metadata.csv") as handle:
+            return pd.read_csv(handle, dtype=str, keep_default_na=False)
+
+
+@pytest.mark.real
+def test_m2_real_fitzpatrick17k_labels_and_counts() -> None:
+    raw = _fitz_real()
+    assert len(raw) == 16577
+    assert raw["label"].nunique() == 114
+    out = harmonise("fitzpatrick17k", raw)  # raises UnknownLabel on any unmapped label
+    usable = out[out["usable_for"] != "excluded"]
+    none_labels = usable[usable["subtype"] == "NONE"]["raw_label"].nunique()
+    assert none_labels == 103
+    excluded = out[out["usable_for"] == "excluded"]
+    assert int((excluded["raw_label"] == "mycosis fungoides").sum()) == 182
+    assert int((excluded["raw_label"] == "kaposi sarcoma").sum()) == 156
+    cancers = usable[usable["subtype"].isin(["MEL", "BCC", "SCC"])]
+    tone = cancers["tone_group"].fillna("unknown")
+    assert int((tone == "F:I-II").sum()) == 958
+    assert int((tone == "F:III-IV").sum()) == 564
+    assert int((tone == "F:V-VI").sum()) == 143
+    assert int((tone == "unknown").sum()) == 85
+    by_type = usable.groupby("subtype").size()
+    assert int(by_type["MEL"]) == 573
+    assert int(by_type["BCC"]) == 596
+    assert int(by_type["SCC"]) == 581
+
+
+@pytest.mark.real
+def test_m2_real_padufes20_images_lesions_and_counts() -> None:
+    raw = _pad_real()
+    assert len(raw) == 2298
+    out = harmonise("padufes20", raw)
+    assert out["lesion_id"].nunique() == 1891
+    usable = out[out["usable_for"] != "excluded"]
+    by_type = usable.groupby("subtype").size()
+    assert int(by_type["MEL"]) == 52
+    assert int(by_type["BCC"]) == 845
+    assert int(by_type["SCC"]) == 192
