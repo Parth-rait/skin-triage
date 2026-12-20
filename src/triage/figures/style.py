@@ -13,6 +13,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.text import Text  # noqa: E402
 from matplotlib.ticker import MaxNLocator, PercentFormatter  # noqa: E402
 
 from triage.config import load_study  # noqa: E402
@@ -101,17 +102,85 @@ def percent_axis(ax, axis: str = "y") -> None:
     target.set_major_locator(MaxNLocator(nbins=5))
 
 
+TITLE_FONT = 8
+FOOTER_FONT = 6
+MAX_TITLE_LINES = 3
+MAX_FOOTER_LINES = 2
+STAMP_RESERVE_IN = 0.9  # width kept clear for the EXAMPLE stamp in the title's top line
+
+
+def _wrap(fig: plt.Figure, text: str, fontsize: float, max_px: float, max_lines: int, what: str) -> str:
+    """Greedy word wrap that measures each candidate line with the real renderer. Raises if too many lines."""
+    renderer = fig.canvas.get_renderer()
+    probe = fig.text(0, 0, "", fontsize=fontsize)
+    lines: list[str] = []
+    current = ""
+    try:
+        for word in text.split():
+            candidate = word if not current else f"{current} {word}"
+            probe.set_text(candidate)
+            if probe.get_window_extent(renderer).width <= max_px:
+                current = candidate
+                continue
+            if not current:
+                raise ValueError(f"{what}: a single word is wider than the figure")
+            lines.append(current)
+            current = word
+        if current:
+            lines.append(current)
+    finally:
+        probe.remove()
+    if len(lines) > max_lines:
+        raise ValueError(f"{what} needs {len(lines)} lines at this width; the limit is {max_lines}")
+    return "\n".join(lines)
+
+
 def build(plan: Plan, draw: Callable) -> plt.Figure:
-    """Draw the plan on a new figure and add the title and the EXAMPLE stamp. The caller closes it."""
+    """Draw the plan on a new figure, with the wrapped title, the EXAMPLE stamp and the wrapped footer.
+
+    Raises if the title needs more than MAX_TITLE_LINES lines or the population more than MAX_FOOTER_LINES.
+    The caller closes the figure.
+    """
     apply_style()
     fig = plt.figure(figsize=(plan.width, plan.height))
     draw(plan, fig)
-    fig.suptitle(plan.title, fontsize=8, x=0.02, ha="left")
+    px_per_in = fig.dpi
+    title_max = fig.bbox.width * 0.96 - (STAMP_RESERVE_IN * px_per_in if plan.example else 0)
+    title = _wrap(fig, plan.title, TITLE_FONT, title_max, MAX_TITLE_LINES, "title")
+    footer = _wrap(fig, plan.population, FOOTER_FONT, fig.bbox.width * 0.96, MAX_FOOTER_LINES, "population")
+    title_lines = title.count("\n") + 1
+    footer_lines = footer.count("\n") + 1
+    fig.suptitle(title, fontsize=TITLE_FONT, x=0.02, ha="left", va="top")
     if plan.example:
         fig.text(0.98, 0.99, "EXAMPLE", ha="right", va="top", fontsize=9, fontweight="bold")
-    fig.text(0.02, 0.01, plan.population, ha="left", va="bottom", fontsize=6)
-    fig.tight_layout(rect=(0, 0.05, 1, 0.93))
+    fig.text(0.02, 0.01, footer, ha="left", va="bottom", fontsize=FOOTER_FONT)
+    top_in = title_lines * TITLE_FONT * 1.25 / 72 + 0.12
+    bottom_in = footer_lines * FOOTER_FONT * 1.25 / 72 + 0.08
+    _fit_inside(fig, (0, bottom_in / plan.height, 1, 1 - top_in / plan.height))
     return fig
+
+
+def _fit_inside(fig: plt.Figure, rect: tuple[float, float, float, float]) -> None:
+    """Lay out the axes, then shrink the layout box until every text box lies inside the figure.
+
+    tight_layout can leave an edge tick label a few pixels outside the figure, so this measures and corrects.
+    """
+    width = fig.bbox.width
+    left, bottom, right, top = rect
+    for _ in range(6):
+        fig.tight_layout(rect=(left, bottom, right, top))
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        over_left = over_right = 0.0
+        for t in fig.findobj(Text):
+            if t.get_visible() and t.get_text().strip():
+                box = t.get_window_extent(renderer)
+                over_left = max(over_left, -box.x0)
+                over_right = max(over_right, box.x1 - width)
+        if over_left <= 0 and over_right <= 0:
+            return
+        left += (over_left + 1) / width
+        right -= (over_right + 1) / width
 
 
 def save(fig: plt.Figure, plan: Plan, out: Path) -> Path:

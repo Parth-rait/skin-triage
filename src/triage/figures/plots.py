@@ -76,7 +76,7 @@ def _df(rows: list[dict], fig_id: str) -> pd.DataFrame:
 
 _F4_RNG = np.random.default_rng(0)  # invented draws for the example only
 EXAMPLE_F4 = _df(
-    [{"miss_rate": float(m) / 100, "referral_rate": float(r)}
+    [{"miss_rate": float(m) / 200, "referral_rate": float(r)}
      for m, r in zip(_F4_RNG.binomial(200, 0.05, size=200), _F4_RNG.normal(0.40, 0.02, size=200))],
     "F4",
 )
@@ -106,6 +106,7 @@ EXAMPLE_F6 = {
     "example": True,
     "title": EXAMPLE_TITLES["F6"],
     "population": EXAMPLE_POPULATION,
+    "n_pos": 120,
     "mix": 0.012,
     "appearance": 0.021,
     "source_slack": -0.004,
@@ -123,9 +124,9 @@ EXAMPLE_F7 = {
     "population": EXAMPLE_POPULATION,
     "mix": "estimated",
     "rows": [
-        {"stage": "before", "miss_rate": 0.080, "miss_low": 0.060, "miss_high": 0.100,
+        {"stage": "before", "n_pos": 120, "miss_rate": 0.080, "miss_low": 0.060, "miss_high": 0.100,
          "referral_rate": 0.40, "referral_low": 0.36, "referral_high": 0.44},
-        {"stage": "after", "miss_rate": 0.045, "miss_low": 0.030, "miss_high": 0.060,
+        {"stage": "after", "n_pos": 120, "miss_rate": 0.045, "miss_low": 0.030, "miss_high": 0.060,
          "referral_rate": 0.62, "referral_low": 0.58, "referral_high": 0.66},
     ],
 }
@@ -207,12 +208,26 @@ def _text_field(result, key: str) -> str:
 
 
 def _common(result) -> dict:
-    """The fields every Plan needs. Checked before anything is drawn."""
+    """The fields every Plan needs. Checked before anything is drawn.
+
+    A module EXAMPLE_* object can never be drawn as a real result: passing one with example=False raises.
+    """
+    example = example_flag(result)
+    if not example and any(result is ex for ex in _EXAMPLE_OBJECTS):
+        raise ValueError("an EXAMPLE_* input must keep example=True; build a real result as its own object")
     return {
         "title": _text_field(result, "title"),
         "population": _text_field(result, "population"),
-        "example": example_flag(result),
+        "example": example,
     }
+
+
+def _require_finite(frame: pd.DataFrame, columns: list[str], where: str) -> None:
+    """Every plotted position must be finite. A NaN or inf position raises; it is never dropped."""
+    for col in columns:
+        values = pd.to_numeric(frame[col], errors="coerce").to_numpy(dtype=float)
+        if not np.all(np.isfinite(values)):
+            raise ValueError(f"{where}: {col} has a missing or non-finite value; every plotted position must be finite")
 
 
 def _table(result, columns: list[str]) -> pd.DataFrame:
@@ -257,30 +272,38 @@ def _height(n_rows: int) -> float:
     return max(2.4, 1.2 + 0.32 * n_rows)
 
 
-def _point(record: dict, name: str, colour: str, est: str, low: str, high: str) -> dict:
+def _point(record: dict, name: str, colour: str, est: str, low: str, high: str, marker: str = "o") -> dict:
     """One drawn point with its referral rate and referral interval (single-camera layout)."""
-    return {"name": name, "colour": colour, "estimate": record[est], "low": record[low], "high": record[high],
-            "referral": record["referral_rate"], "referral_low": record["referral_low"],
+    return {"name": name, "colour": colour, "marker": marker, "estimate": record[est], "low": record[low],
+            "high": record[high], "referral": record["referral_rate"], "referral_low": record["referral_low"],
             "referral_high": record["referral_high"]}
 
 
 # Waterfall (F6) ------------------------------------------------------------------------------------
 
+_DERM_MARKER = "s"  # dermoscopy is a square, clinical a circle: identity never rests on colour alone
+_CLIN_MARKER = "o"
+
+
 def waterfall_bars(result: dict) -> list[tuple[str, float, str]]:
-    """Bars for F6: the promise, then source slack, mix, appearance, observed. Raises if parts do not add up."""
+    """Bars for F6: the promise, then source slack, mix, appearance, observed. Raises if parts do not add up.
+
+    Every part, the observed interval and the referral rate must be finite. A NaN part raises, and so does a
+    gap between the parts and the excess above 1e-9.
+    """
     _common(result)
-    required = _PARTS + ("observed_low", "observed_high") + _REF
-    missing = [k for k in required if k not in result]
+    numeric = _PARTS + ("observed_low", "observed_high", "n_pos") + _REF
+    missing = [k for k in numeric if k not in result]
     if missing:
         raise ValueError(f"F6 input is missing keys: {missing}")
+    for k in numeric:
+        if not _is_number(result[k]):
+            raise ValueError(f"F6: {k} is missing, NaN or infinite")
     beta = load_study().beta
     slack, mix, appearance, excess = (float(result[k]) for k in _PARTS)
     gap = slack + mix + appearance - excess
     if abs(gap) > 1e-9:
         raise ValueError(f"F6 parts do not add up to the excess: off by {gap}")
-    for k in ("observed_low", "observed_high") + _REF:
-        if not _is_number(result[k]):
-            raise ValueError(f"F6: {k} is missing or NaN. Points need their intervals.")
     if not result["referral_low"] <= result["referral_rate"] <= result["referral_high"]:
         raise ValueError("F6: the referral interval must satisfy low <= referral rate <= high")
     observed = beta + excess
@@ -297,6 +320,7 @@ def waterfall_bars(result: dict) -> list[tuple[str, float, str]]:
 
 def plan_f3(result) -> Plan:
     df = _table(result, ["threshold", "miss_rate", "miss_low", "miss_high", *_REF])
+    _require_finite(df, ["threshold"], "F3")
     rows = df.to_dict("records")
     for r in rows:
         _check_point(r, "miss_rate", "miss_low", "miss_high", f"threshold {r['threshold']}")
@@ -305,6 +329,7 @@ def plan_f3(result) -> Plan:
 
 def plan_f4(result) -> Plan:
     df = _table(result, ["miss_rate", "referral_rate"])
+    _require_finite(df, ["miss_rate", "referral_rate"], "F4")
     rows = df.to_dict("records")
     return Plan(**_common(result), width=SINGLE_IN, height=3.6, panels=("miss rate", "referral rate"), rows=rows,
                 notes=(f"{len(rows)} repeated calibrations",))
@@ -328,11 +353,13 @@ def plan_f5(result) -> Plan:
         _check_point(r, "clin_mr", "clin_low", "clin_high", label,
                      ref=("clin_referral", "clin_referral_low", "clin_referral_high"))
         points = [
-            {"name": "dermoscopy", "colour": COLOURS["derm"], "estimate": r["derm_mr"], "low": r["derm_low"],
-             "high": r["derm_high"], "referral": r["derm_referral"], "referral_low": r["derm_referral_low"],
+            {"name": "dermoscopy", "colour": COLOURS["derm"], "marker": _DERM_MARKER,
+             "estimate": r["derm_mr"], "low": r["derm_low"], "high": r["derm_high"],
+             "referral": r["derm_referral"], "referral_low": r["derm_referral_low"],
              "referral_high": r["derm_referral_high"]},
-            {"name": "clinical", "colour": COLOURS["clinical"], "estimate": r["clin_mr"], "low": r["clin_low"],
-             "high": r["clin_high"], "referral": r["clin_referral"], "referral_low": r["clin_referral_low"],
+            {"name": "clinical", "colour": COLOURS["clinical"], "marker": _CLIN_MARKER,
+             "estimate": r["clin_mr"], "low": r["clin_low"], "high": r["clin_high"],
+             "referral": r["clin_referral"], "referral_low": r["clin_referral_low"],
              "referral_high": r["clin_referral_high"]},
         ]
         rows.append({"label": label, "kind": "point", "n": n, "points": points})
@@ -345,7 +372,8 @@ def plan_f6(result) -> Plan:
     rows = [{"observed_low": float(result["observed_low"]), "observed_high": float(result["observed_high"])}]
     ref = float(result["referral_rate"])
     lo, hi = float(result["referral_low"]), float(result["referral_high"])
-    notes = (f"referral rate: {ref:.0%} (interval {lo:.0%} to {hi:.0%})",)
+    n = int(result["n_pos"])
+    notes = (f"referral rate: {ref:.0%} (interval {lo:.0%} to {hi:.0%}), n = {n} cancers",)
     return Plan(**_common(result), width=DOUBLE_IN, height=3.2, panels=("miss rate",), rows=rows,
                 bars=bars, notes=notes)
 
@@ -356,29 +384,39 @@ def plan_f7(result) -> Plan:
     mix = result["mix"]
     if mix not in ("true", "estimated"):
         raise ValueError(f"F7 mix must be 'true' or 'estimated', got {mix!r}")
-    df = _table(result, ["stage", "miss_rate", "miss_low", "miss_high", *_REF])
+    df = _table(result, ["stage", "n_pos", "miss_rate", "miss_low", "miss_high", *_REF])
     rows = df.to_dict("records")
     for r in rows:
         _check_point(r, "miss_rate", "miss_low", "miss_high", f"stage {r['stage']}")
-    note = "guarantee: true mix" if mix == "true" else "plug-in, no guarantee"
+    note = (
+        "guaranteed only under the true mix and no appearance shift (decision 05; human review pending)"
+        if mix == "true" else "plug-in, no guarantee"
+    )
     return Plan(**_common(result), width=SINGLE_IN, height=3.6, panels=("miss rate", "referral rate"),
                 rows=rows, notes=(note,))
 
 
 def plan_f8(result) -> Plan:
     df = _table(result, ["model", "n_pos", "diff", "low", "high", *_REF])
+    n_min = load_study().n_min
     rows = []
     for r in df.to_dict("records"):
-        label = f"{r['model']} (n={int(r['n_pos'])})"
+        n = int(r["n_pos"])
+        label = f"{r['model']} (n={n})"
+        if n < n_min:
+            rows.append({"label": label, "kind": "refer_all", "n": n, "points": [],
+                         "text": "refer everyone (no comparison)"})
+            continue
         _check_point(r, "diff", "low", "high", label)
         point = _point(r, r["model"], model_colour(r["model"]), "diff", "low", "high")
-        rows.append({"label": label, "kind": "point", "n": int(r["n_pos"]), "points": [point]})
+        rows.append({"label": label, "kind": "point", "n": n, "points": [point]})
     return Plan(**_common(result), width=DOUBLE_IN, height=_height(len(rows)),
                 panels=("difference in miss rate", "referral rate"), rows=rows)
 
 
 def plan_f9(result) -> Plan:
     df = _table(result, ["k", "miss_rate", "low", "high", *_REF])
+    _require_finite(df, ["k"], "F9")
     rows = df.to_dict("records")
     for r in rows:
         _check_point(r, "miss_rate", "low", "high", f"k={r['k']}")
@@ -405,6 +443,7 @@ def plan_f10(result) -> Plan:
 
 def plan_f11(result) -> Plan:
     df = _table(result, ["dataset", "predicted", "observed", "low", "high", "n"])
+    _require_finite(df, ["predicted"], "F11")
     rows = df.to_dict("records")
     for r in rows:
         _check_point(r, "observed", "low", "high", f"{r['dataset']} at {r['predicted']}", ref=None)
@@ -438,6 +477,7 @@ def _draw_f4(plan: Plan, fig) -> None:
     percent_axis(ax_m, "x")
     ax_m.set_xlabel(plan.panels[0])
     ax_m.set_ylabel("calibrations")
+    ax_m.set_title(plan.notes[0], loc="left", fontsize=7)
     ax_r.hist([r["referral_rate"] for r in plan.rows], bins=30, color=COLOURS["clinical"], edgecolor="white")
     percent_axis(ax_r, "x")
     ax_r.set_xlabel(plan.panels[1])
@@ -451,17 +491,17 @@ def _draw_dots(plan: Plan, fig, *, promise: bool = False, zero_line: bool = Fals
     ys = list(range(n))[::-1]
     for y, row in zip(ys, plan.rows):
         if row["kind"] == "refer_all":
-            ax_m.text(0.5, y, "refer everyone (no point drawn)", transform=ax_m.get_yaxis_transform(),
+            ax_m.text(0.5, y, row.get("text", "refer everyone (no point drawn)"), transform=ax_m.get_yaxis_transform(),
                       ha="center", va="center", fontsize=7, bbox={"facecolor": "white", "edgecolor": "none"})
             continue
         k = len(row["points"])
         offsets = [(j - (k - 1) / 2) * 0.25 for j in range(k)]
         for p, off in zip(row["points"], offsets):
             ax_m.errorbar(p["estimate"], y + off, xerr=[[p["estimate"] - p["low"]], [p["high"] - p["estimate"]]],
-                          fmt="o", color=p["colour"], ms=4, capsize=2, lw=1)
+                          fmt=p["marker"], color=p["colour"], ms=4, capsize=2, lw=1)
             ax_r.errorbar(p["referral"], y + off,
                           xerr=[[p["referral"] - p["referral_low"]], [p["referral_high"] - p["referral"]]],
-                          fmt="o", color=p["colour"], ms=4, capsize=2, lw=1)
+                          fmt=p["marker"], color=p["colour"], ms=4, capsize=2, lw=1)
         if k == 2:
             ax_m.plot([row["points"][0]["estimate"], row["points"][1]["estimate"]],
                       [y + offsets[0], y + offsets[1]], color=COLOURS["grey"], lw=0.8, zorder=0)
@@ -484,8 +524,8 @@ def _draw_f5(plan: Plan, fig) -> None:
 
     _draw_dots(plan, fig, promise=True)
     handles = [
-        Line2D([], [], marker="o", ls="", color=COLOURS["derm"], label="dermoscopy"),
-        Line2D([], [], marker="o", ls="", color=COLOURS["clinical"], label="clinical"),
+        Line2D([], [], marker=_DERM_MARKER, ls="", color=COLOURS["derm"], label="dermoscopy"),
+        Line2D([], [], marker=_CLIN_MARKER, ls="", color=COLOURS["clinical"], label="clinical"),
     ]
     fig.legend(handles=handles, loc="upper right", ncol=2, frameon=False, bbox_to_anchor=(0.99, 0.94))
 
@@ -546,7 +586,7 @@ def _draw_f7(plan: Plan, fig) -> None:
     percent_axis(ax_m)
     percent_axis(ax_r)
     ax_r.set_xticks(range(len(plan.rows)))
-    ax_r.set_xticklabels([r["stage"] for r in plan.rows])
+    ax_r.set_xticklabels([f"{r['stage']}\nn = {int(r['n_pos'])}" for r in plan.rows])
     ax_m.set_title(plan.notes[0], loc="left", fontsize=7)
 
 
@@ -562,8 +602,8 @@ def _draw_f9(plan: Plan, fig) -> None:
                       color=COLOURS["derm"], alpha=0.5, lw=0)
     ax_r.plot(k, [r["referral_rate"] for r in plan.rows], "-o", color=COLOURS["clinical"], ms=3, lw=1)
     for ax in (ax_m, ax_r):
-        ax.axvline(n_min, color=COLOURS["grey"], ls=":", lw=0.8)
-    ax_m.text(n_min, 1.02, f"n_min = {n_min}", transform=ax_m.get_xaxis_transform(), ha="left", va="bottom",
+        ax.axvline(n_min, color=COLOURS["grey"], lw=0.8)  # solid: dashing is reserved for the promise
+    ax_m.text(n_min, 1.02, plan.notes[0], transform=ax_m.get_xaxis_transform(), ha="left", va="bottom",
               fontsize=7, clip_on=False)
     percent_axis(ax_m)
     percent_axis(ax_r)
@@ -577,7 +617,8 @@ def _draw_f11(plan: Plan, fig) -> None:
     for ax, dataset in zip(axes, plan.panels):
         rows = [r for r in plan.rows if r["dataset"] == dataset]
         total_n = sum(int(r["n"]) for r in rows)
-        ax.plot([0, 1], [0, 1], ls="--", lw=0.9, color=COLOURS["grey"])
+        ax.plot([0, 1], [0, 1], lw=0.8, color=COLOURS["grey"])  # solid identity line, labelled directly
+        ax.text(0.02, 0.97, "observed = predicted", transform=ax.transAxes, ha="left", va="top", fontsize=6)
         ax.errorbar([r["predicted"] for r in rows], [r["observed"] for r in rows],
                     yerr=[[r["observed"] - r["low"] for r in rows], [r["high"] - r["observed"] for r in rows]],
                     fmt="o", color=COLOURS["clinical"], ms=4, capsize=2)
@@ -635,3 +676,9 @@ def f10(result, out: Path) -> Path:
 
 def f11(result, out: Path) -> Path:
     return render(plan_f11(result), _draw_f11, out)
+
+
+# Module EXAMPLE_* objects. Passing one of these with example=False raises (see _common).
+_EXAMPLE_OBJECTS = (
+    EXAMPLE_F3, EXAMPLE_F4, EXAMPLE_F5, EXAMPLE_F6, EXAMPLE_F7, EXAMPLE_F8, EXAMPLE_F9, EXAMPLE_F10, EXAMPLE_F11,
+)
