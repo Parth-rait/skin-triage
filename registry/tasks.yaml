@@ -8,7 +8,7 @@ tasks:
   4:  {phase: 1, needs: [2, 3], state: AGENT_APPROVED, owner: statistics-engineer, review: review-04.md, merge: 98ed9c4, note: "stats + safety APPROVED; regression 23132 green; human R4 pending D8"}
   5:  {phase: 1, needs: [4], state: REVIEW_PENDING, owner: statistics-engineer}
   6:  {phase: 1, needs: [2, 3, "4-interface"], state: DONE, owner: statistics-engineer, review: review-06.md, merge: 59c3cce, note: "human stats reviewer should still see before Task 15"}
-  7:  {phase: 2, needs: [1, 2, 3], state: NOT_STARTED, note: "raw staging of public data started early on user instruction 2026-12-20"}
+  7:  {phase: 2, needs: [1, 2, 3], state: IN_PROGRESS, note: "raw staging merged 3b3e9f3 (review-data-staging.md); Task 7 started on public data per decision 04; DDI/MIDAS/F17k-C images await Task 1"}
   8:  {phase: 2, needs: [2, 7], state: NOT_STARTED, note: "synthetic-label tests may start after 2; T8.6/T8.7 need 7"}
   9:  {phase: 2, needs: [7, 8], state: NOT_STARTED}
   10: {phase: 3, needs: [3, 9], state: NOT_STARTED}
