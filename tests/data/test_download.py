@@ -216,6 +216,26 @@ def test_tar_is_deterministic_and_plain(tmp_path):
             assert member.isfile()
 
 
+# F5: the final name is written only by os.replace from the .part file (atomic rename).
+def test_final_tar_is_promoted_only_by_os_replace_from_the_part_file(tmp_path, monkeypatch):
+    root, dest, sums, cfg = _setup(tmp_path)
+    _write_files(root)
+    promotions = []
+    real_replace = os.replace
+
+    def spy(src, dst, *args, **kwargs):
+        if str(dst).endswith(".tar"):
+            promotions.append((Path(src).name, Path(dst).name,
+                               Path(src).exists(), Path(dst).exists()))
+        return real_replace(src, dst, *args, **kwargs)
+
+    monkeypatch.setattr(dl.os, "replace", spy)
+    final = fetch("synthetic", dest, raw_root=root, config=cfg, checksum_dir=sums, record=True)
+    # Exactly one promotion: the .part file becomes the final tar, and the final name did not exist before.
+    assert promotions == [("synthetic.tar.part", "synthetic.tar", True, False)]
+    verify("synthetic", final, checksum_dir=sums)
+
+
 # Config validation (Pydantic, extra="forbid").
 def test_unknown_key_is_rejected(tmp_path):
     with pytest.raises(ValidationError):
@@ -305,7 +325,28 @@ def test_member_names_map_to_isic_ids_and_downsampled_copies_too():
     assert dl.image_id_from_member("MILK10k_Training_Input/IL_0000652/ISIC_4671410.jpg") == "ISIC_4671410"
 
 
-def test_zip_ids_count_each_image_once_and_skip_non_images(tmp_path):
+def test_zip_accepts_only_the_known_sidecar_names(tmp_path):
+    path = tmp_path / "images.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("d/", b"")
+        archive.writestr("d/ISIC_0000001.jpg", b"x")
+        archive.writestr("d/ATTRIBUTION.txt", b"text")
+        archive.writestr("d/LICENSE.txt", b"text")
+        archive.writestr("attribution.txt", b"text")
+        archive.writestr("licenses/CC-BY-NC.txt", b"text")
+    assert dl.zip_image_ids(path) == {"ISIC_0000001"}
+
+
+def test_zip_unknown_member_raises_and_names_it(tmp_path):
+    path = tmp_path / "images.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("d/ISIC_0000001.jpg", b"x")
+        archive.writestr("d/notes.txt", b"unexpected")
+    with pytest.raises(DownloadError, match="notes.txt"):
+        dl.zip_image_ids(path)
+
+
+def test_zip_ids_count_each_image_once(tmp_path):
     path = tmp_path / "images.zip"
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("d/", b"")
