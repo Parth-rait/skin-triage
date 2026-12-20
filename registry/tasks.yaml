@@ -9,7 +9,7 @@ tasks:
   5:  {phase: 1, needs: [4], state: REVIEW_PENDING, owner: statistics-engineer}
   6:  {phase: 1, needs: [2, 3, "4-interface"], state: DONE, owner: statistics-engineer, review: review-06.md, merge: 59c3cce, note: "human stats reviewer should still see before Task 15"}
   7:  {phase: 2, needs: [1, 2, 3], state: REVIEW_PENDING, note: "impl 0977970 (4 tars built 23155, rebuild-identical 23162); R7 queued (reviewer slots full); F17k-C licence conflict needs human; DDI/MIDAS/F17k-C images await Task 1"}
-  8:  {phase: 2, needs: [2, 7], state: REVIEW_PENDING, note: "R8 cycle 0 CHANGES_REQUIRED; fixes 3a9fa5e (job 23163 green); agent re-review running; human R8 pending"}
+  8:  {phase: 2, needs: [2, 7], state: AGENT_APPROVED, owner: data-engineer, review: review-08.md, merge: 60704a9, note: "agent R8 APPROVED (23164); regression 23166 green; human R8 pending (D8); decisions 06/07 provisional"}
   9:  {phase: 2, needs: [7, 8], state: NOT_STARTED}
   10: {phase: 3, needs: [3, 9], state: NOT_STARTED}
   11: {phase: 3, needs: [3, 9, 10], state: NOT_STARTED, note: "scope check uses DINOv2 features"}

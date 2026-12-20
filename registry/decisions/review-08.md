@@ -62,3 +62,8 @@
 ## Status
 - Agent-level APPROVED. Merge waits for the low-note commit and a green fresh-clone run.
 - **DONE also waits for the human R8 reader**, who must check the judgement calls listed under cycle 0 plus M5.
+
+## Low notes and merge
+- Low notes fixed in 1d1e516 (tested) and e34f525 (counts.md text). Implementer job 23165: make test 248 passed, make test-real 5 passed, exit 0:0. The orchestrator read the diff: test comment and fixture, PAD constant, counts wording. No behaviour change.
+- **Merged into main as 60704a9.** Post-merge regression job **23166** (fresh clone of the bundle; log `~/skin-triage-run/main/logs/regress-60704a9-23166.out`): `make test` 248 passed, 7 deselected; check_tracked 87 files, no violations; `make test-slow` 2 passed; `make test-real` 5 passed; COMPLETED 0:0.
+- **Remaining for DONE:** the human R8 reader.
