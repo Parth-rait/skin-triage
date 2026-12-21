@@ -237,8 +237,8 @@ Two clinical and three dermoscopic pairs. Each lesion ID is different; the photo
 
 ### F2: the two ISIC lesion keys define the same lesions (real test, `test_f2_isic_metadata_and_api_lesion_keys_define_the_same_lesions`)
 
-- Rows with both keys: 11,847. Each metadata lesion maps to exactly one API lesion, and each API lesion to exactly one metadata lesion.
-- 417 rows have only the API lesion ID. No row has only the metadata ID.
+- Rows with both keys: 23,247. These cover 11,847 distinct lesions under each key. Each metadata lesion maps to exactly one API lesion, and each API lesion to exactly one metadata lesion.
+- 417 rows have only the API lesion ID (metadata blank). No row has only the metadata ID. 1,667 rows have neither key (the build uses the image as its own lesion).
 - Neither key crosses the committed ISIC source split.
 - The auditor's "22,431 disagree" compared two naming schemes, not two groupings (review-09).
 

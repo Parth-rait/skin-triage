@@ -20,7 +20,7 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-from triage.data import dedupe
+from triage.data import dedupe, splits
 from triage.data.dedupe import (
     EVIDENCE_COLUMNS,
     HAMMING_THRESHOLD,
@@ -808,13 +808,18 @@ def test_f2_isic_metadata_and_api_lesion_keys_define_the_same_lesions() -> None:
     meta["image"] = meta["image"].str.replace("_downsampled", "", regex=False)
     api = _api_frame("65")[["isic_id", "lesion_id"]].rename(columns={"isic_id": "image", "lesion_id": "api_lesion"})
     both = meta[["image", "lesion_id"]].merge(api, on="image", validate="one_to_one")
-    assert both["api_lesion"].notna().all()
-    present = both[both["lesion_id"] != ""]
-    assert len(present) == 11847, f"expected 11,847 rows with both keys, got {len(present)}"
+    # API lesion_id is missing for some images (1,667 are missing under both keys; the build uses the image).
+    assert len(both) == 25331
+    api_blank = both["api_lesion"].isna() | (both["api_lesion"] == "")
+    assert int(api_blank.sum()) == 1667, f"API blank rows: {int(api_blank.sum())}"
+    assert int(((both["lesion_id"] == "") & ~api_blank).sum()) == 417, "rows with only the API key"
+    assert int(((both["lesion_id"] != "") & api_blank).sum()) == 0, "rows with only the metadata key"
+    present = both[(both["lesion_id"] != "") & ~api_blank]
+    assert len(present) == 23247, f"expected 23,247 rows with both keys, got {len(present)}"
+    assert present["lesion_id"].nunique() == 11847, "distinct metadata lesions"
+    assert present["api_lesion"].nunique() == 11847, "distinct API lesions"
     assert present.groupby("lesion_id")["api_lesion"].nunique().max() == 1, "a metadata lesion maps to two API lesions"
     assert present.groupby("api_lesion")["lesion_id"].nunique().max() == 1, "an API lesion maps to two metadata lesions"
-    assert ((both["lesion_id"] == "") & both["api_lesion"].notna()).sum() == 417
-    assert ((both["lesion_id"] != "") & both["api_lesion"].isna()).sum() == 0
     # No lesion under either key crosses a source split (committed file; API key = build lesion_id).
     split = pd.read_csv(SPLITS_DIR / "isic2019_source_seed0.csv", dtype=str, keep_default_na=False)
     split = split.merge(meta[["image", "lesion_id"]].rename(columns={"image": "image_id", "lesion_id": "meta_lesion"}),
