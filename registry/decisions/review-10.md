@@ -162,3 +162,4 @@
 - 23422 isic2019 / DINOv2 running; 23423 isic2019 / EfficientNet-B3 queued.
 - **PanDerm** (decision 14), run checkout `extract-ae0d8c6`: 23430 load-and-benchmark check (after 23423), then 23431 milk10k (only if 23430 succeeds), 23432 padufes20, 23433 isic2019, one at a time.
 - Job 23427 `dlhw-all2` (GPU) runs under the same account but is not part of this project; it was not touched.
+- Update: 23422 isic2019 / DINOv2 and 23423 isic2019 / EfficientNet-B3 done, 25,331 rows each, failures 0. PanDerm check 23430 passed (load with the registered sha256; 325–341 images/s; peak 0.50–1.40 GB). 23431 milk10k / PanDerm 10,480 rows and 23432 padufes20 / PanDerm 2,298 rows, failures 0. 23433 isic2019 / PanDerm running.
