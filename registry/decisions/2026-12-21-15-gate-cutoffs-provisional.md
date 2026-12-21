@@ -18,7 +18,7 @@ Status: provisional, set by the Opus orchestrator. **Needs the supervisor's appr
 - `exposure_black` is fitted at 0.398: a photo with about 40% pure-black pixels still passes on ISIC. This is likely dermoscopy vignetting. It must be checked against the clinical reference before the gate is used.
 - `short_side` reaches 0% rejection at 450 px because of ties in a discrete variable; any photo below 450 px on its short side gets `RETAKE`.
 - The 50,000,000-pixel decode cap is an engineering limit, not fitted.
-- **T11.3 needs 100 everyday non-skin photos.** Proposed source: Open Images V7 validation images with a per-image CC-BY licence. Not downloaded; Parth must approve the source first.
+- **T11.3 needs 100 everyday non-skin photos.** Proposed source: Open Images V7 validation images with a per-image CC-BY licence. Approved by Parth on 2026-12-21 ("dowland these all on the hpc"); being fetched onto the cluster.
 
 ## Safety reviewer's advice (R11, advice only; the supervisor decides)
 - **Q1:** the group is chosen by the scope distance, so a poor photo near the clinical pool would be judged by lenient clinical cut-offs. Until the clinical reference exists, use the stricter of the two groups for blur, short side and exposure, and log which group judged each photo. A photo almost equally near both groups should go to RETAKE or REFER, not to a coin flip.
