@@ -12,8 +12,8 @@ tasks:
   8:  {phase: 2, needs: [2, 7], state: AGENT_APPROVED, owner: data-engineer, review: review-08.md, merge: 60704a9, note: "agent R8 APPROVED (23164); regression 23166 green; human R8 pending (D8); decisions 06/07 provisional"}
   9:  {phase: 2, needs: [7, 8], state: AGENT_APPROVED, owner: data-engineer, review: review-09.md, merge: b2022ed, note: "R9 APPROVED (23389-23392); human R9 pending D8; duplicate rule per provisional decision 09; target split per provisional 08; Fitzpatrick split waits for images"}
   10: {phase: 3, needs: [3, 9], state: AGENT_APPROVED, owner: task-implementer, review: review-10.md, merge: ca74e5f, note: "R10 APPROVED cycle 4; regression 23409+23412 green; human R10 pending D8; code and synthetic tests only (decision 10); no real extraction before task 9 approval and GPU smoke; PanDerm weights are Task 1.4"}
-  11: {phase: 3, needs: [3, 9, 10], state: NOT_STARTED, note: "scope check uses DINOv2 features"}
-  12: {phase: 3, needs: [10], state: NOT_STARTED}
+  11: {phase: 3, needs: [3, 9, 10], state: CLAIMED, owner: task-implementer, files: [src/triage/scoring/gate.py, configs/gate.yaml, tests/scoring/test_gate.py], note: "code and synthetic tests now; scope cut-off on the clinical reference waits for the Fitzpatrick17k-C images (human); D12 (noise measure) pending; scope check uses DINOv2 features"}
+  12: {phase: 3, needs: [10], state: CLAIMED, owner: task-implementer, files: [src/triage/scoring/heads.py, src/triage/scoring/classic.py, tests/scoring/test_heads.py], note: "target scores saved, never summarised before Task 15; PanDerm rung waits for weights"}
   13: {phase: 3, needs: [3, 9], state: NOT_STARTED}
   14: {phase: 3, needs: [2], state: IN_PROGRESS, note: "part A merged, regression 23331 green (review-14); part B (explain.py, F12, F13, F1/F2, ISIC versions, make figures from hashed results only) needs 9/10/12; human printed-size look pending"}
   15: {phase: gate, needs: [4, 5, 6, 9, 10, 11, 12, 13, 14, "supervisor"], state: NOT_STARTED}
