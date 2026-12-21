@@ -44,3 +44,7 @@ Each entry is a breach of the project's operating rules that an agent disclosed 
 
 ## 2026-12-20/21: R9 auditor ran `python3 -c 1` twice on the login node; the R10 reviewer used `df` and a `sed | grep` pipe there
 - **Impact:** none on any result. The orchestrator's own arbitration script (job 23350 and the failed 23351) had two bugs. Both were fixed and are disclosed in review-09.
+
+## 2026-12-21: Task 10 implementer ran `python3 -c 1` on the Mac
+- **What happened:** a syntax check that did no work. This is the third time for this agent.
+- **Impact:** none on any result.

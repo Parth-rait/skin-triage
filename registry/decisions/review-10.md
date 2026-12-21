@@ -54,3 +54,11 @@
 - **M5, accepted.** Declare the packages as an optional `features` extra in pyproject.toml. Torch is listed as provided by the cluster and is never installed by pip.
 - **L1:** keep the benchmark mode, which the plan's GPU discipline needs. Merge the numerics field into the runtime block.
 - **L3, accepted.** Correct the wording: timm's registry gives `crop_pct` 0.875; we use 1.0 from the weights' `config.json`.
+
+## Repair cycle 1 (b0c263f): fixes in, back to the same reviewer
+- **Implementer jobs:**
+  - Red 23362: 17 failed, 68 passed.
+  - Green 23365 (fresh clone): make test 768 passed; 129 tracked files clean; real tests 4 passed.
+  - Mutants 23368: the reviewer's A, C, G, J, L and M, plus stale-lock and damaged-part, all killed.
+- **768 tests, up from 369:** main now carries the figure toolkit (683 tests at fe0a558), and Task 10 adds about 85.
+- **Not run by the implementer this cycle:** the `features.sh` checks. The cluster tools timed out.
