@@ -21,6 +21,9 @@
 /raw/
 **/ddi/**
 **/midas/**
+# DDI as downloaded by hand (never in git: test-only, research-use agreement)
+ddi_*
+/Files_files/
 # allow figures for the paper only where explicitly added with -f after review
 # environments and caches
 .venv/
