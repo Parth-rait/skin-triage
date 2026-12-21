@@ -22,7 +22,7 @@ Status key: `have` (downloaded, size and checksum recorded), `needs_human` (a pe
 | Fitzpatrick17k-C labels | have | 1 CSV | 4 MB |
 | PAD-UFES-20 | have | 1 zip (3 nested image zips with 2,298 PNGs, plus metadata.csv) | about 3.6 GB |
 | Fitzpatrick17k-C images | needs_human | none | none |
-| DDI | needs_human | none | none |
+| DDI | have (staged 2026-12-21, test-only) | `/scratch/$USER/triage/raw/ddi/` (mode 700) | per-file sha256 list on the cluster; metadata `a26ee40c…7cdd2c` (re-saved copy) |
 | MIDAS | needs_human | none | none |
 | PanDerm-Base weights | needs_human (optional) | none | none |
 | Fitzpatrick17k original images | refused (not scraped) | none | none |
@@ -87,7 +87,8 @@ Notes:
   so those were not used and no challenge was bypassed.
 - Still open: the zip is not extracted (Task 7's job).
 
-### DDI (Diverse Dermatology Images) — `needs_human`
+### DDI (Diverse Dermatology Images) — `have` (staged 2026-12-21)
+- **Staged 2026-12-21:** Parth registered, accepted the agreement and downloaded to the Mac (229 MB, below the 5 GB line). The orchestrator uploaded it to `/scratch/$USER/triage/raw/ddi/` (mode 700): 656 PNG files, each verified against a sha256 list made on the Mac before upload, plus the metadata. Counts: 171 malignant, 485 benign; skin-tone groups 12/34/56 = 208/241/207, matching the published dataset. `images/ddi_metadata.csv` is the original download and the canonical table; the root copy is a re-saved version of the same rows. The Mac copy in the repository root is gitignored and is deleted only after Parth confirms.
 - Portal: https://stanfordaimi.azurewebsites.net/datasets/ (dataset ID 35866158-8196-48d8-87bf-50dca81df965),
   project page https://ddi-dataset.github.io/ and https://aimi.stanford.edu/datasets/ddi-diverse-dermatology-images.
 - Terms: "Stanford University School of Medicine Diverse Dermatology Images Dataset Research Use Agreement".

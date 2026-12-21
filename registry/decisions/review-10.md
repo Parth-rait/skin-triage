@@ -119,3 +119,19 @@
 - **Accepted deviation:** when the renamed stale file is not the record proven dead, the other run's lock is restored with `os.link` (never overwrites) and this run refuses. My ruling said "put nothing back", which would have left that run without its lock. Hard links work on `/scratch` and `/home` (both Lustre; checked by the orchestrator with `ln` on the login node).
 - **Known limit, accepted:** a third run creating a lock in the short window between the rename and the link makes the link fail; the run then stops and names the moved file. This needs three simultaneous starts on one output; under one GPU job at a time this does not happen.
 - **Rule note:** the implementer used two `sleep` calls in `hpc_run` while waiting; disclosed, no loop.
+
+## Cycle 4 review (3270e58): APPROVED (agent review)
+- **Reviewer:** the same code-reviewer, narrow scope per the cycle-3 ruling. Orchestrator checked sacct and the summary lines.
+  - 23405 fresh clone: make test 783 passed, 14 deselected, 129 files clean; `-m real` 9 passed. COMPLETED 0:0.
+  - 23406 probes and features.sh: T1 (Y's lock intact, X refused, no stale file left), L6 (no lock after a write failure, rerun starts); gitignored and untracked files under `src/` refused; dirty tree refused. COMPLETED 0:0.
+  - 23407 mutants, baseline 100 passed: rename check forced true, unlink-on-failure removed, F6 warning emptied, link restore removed: all killed. The `--exclude-standard` mutant is killed by the features.sh check. COMPLETED 0:0.
+  - 23408 cleanup.
+- **Follow-ups (not blocking, per the ruling):** F-R1, the three-run window between rename and link (reasoned only); F-R2, a non-`FileExistsError` link failure leaves the moved file (links verified on `/scratch` and `/home`); F-R3, the fd is not closed if `os.fdopen` fails.
+- **Merged** into main as ca74e5f.
+- **Post-merge regression:**
+  - 23409 (COMPLETED 0:0, 3:23): make test 846 passed, 2 skipped, 18 deselected; 142 tracked files clean; test-slow 5 passed; test-real 9 passed, 4 skipped; split sha256 all OK.
+  - The 6 skips are Task 10 tests that need `TRIAGE_WEIGHTS_ROOT` and `TRIAGE_SOURCE_ROOT`, which `features.sh` sets and plain `make` does not (job 23411 shows the reasons).
+  - 23412, same commit with those paths set (COMPLETED 0:0, 2:23): `-m real` 13 passed; fast suite 848 passed, 18 deselected, none skipped.
+  - Logs: `~/skin-triage-run/main/logs/post-merge10-23409.out`, `pm10-skips-23411.out`, `pm10-real-env-23412.out`.
+- **Follow-up F-R4 (process):** a real-marked test skips silently when the paths are unset, so `make test-real` can look green while not running. Either the Makefile sets the paths or real tests fail when they are missing. Until then, every regression sets them.
+- **Still needed for DONE:** the human code reviewer (D8) signs R10; PanDerm weights need Parth's approval (Task 1.4).

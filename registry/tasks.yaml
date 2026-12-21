@@ -11,7 +11,7 @@ tasks:
   7:  {phase: 2, needs: [1, 2, 3], state: AGENT_APPROVED, owner: data-engineer, review: review-07.md, merge: 7c24960, note: "human data reviewer (D8) must sign R7; public datasets; regression 23228 green; licence questions with supervisor; DDI/MIDAS/F17k-C images await Task 1"}
   8:  {phase: 2, needs: [2, 7], state: AGENT_APPROVED, owner: data-engineer, review: review-08.md, merge: 60704a9, note: "agent R8 APPROVED (23164); regression 23166 green; human R8 pending (D8); decisions 06/07 provisional"}
   9:  {phase: 2, needs: [7, 8], state: AGENT_APPROVED, owner: data-engineer, review: review-09.md, merge: b2022ed, note: "R9 APPROVED (23389-23392); human R9 pending D8; duplicate rule per provisional decision 09; target split per provisional 08; Fitzpatrick split waits for images"}
-  10: {phase: 3, needs: [3, 9], state: REVIEW_PENDING, owner: task-implementer, note: "code and synthetic tests only (decision 10); no real extraction before task 9 approval and GPU smoke; PanDerm weights are Task 1.4"}
+  10: {phase: 3, needs: [3, 9], state: AGENT_APPROVED, owner: task-implementer, review: review-10.md, merge: ca74e5f, note: "R10 APPROVED cycle 4; regression 23409+23412 green; human R10 pending D8; code and synthetic tests only (decision 10); no real extraction before task 9 approval and GPU smoke; PanDerm weights are Task 1.4"}
   11: {phase: 3, needs: [3, 9, 10], state: NOT_STARTED, note: "scope check uses DINOv2 features"}
   12: {phase: 3, needs: [10], state: NOT_STARTED}
   13: {phase: 3, needs: [3, 9], state: NOT_STARTED}
