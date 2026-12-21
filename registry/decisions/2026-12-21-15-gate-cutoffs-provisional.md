@@ -1,0 +1,21 @@
+# Decision 2026-12-21-15 (PROVISIONAL): how the Task 11 gate cut-offs are fitted
+
+Status: provisional, set by the Opus orchestrator. **Needs the supervisor's approval before Task 15 (registration).** The plan says only: "Set all cut-offs so that 1% of each reference group fails [my call]." The Task 11 implementer found three places where that sentence does not decide the method. The gate stays `not_ready` until these are settled and the clinical reference exists.
+
+## Q1. One cut-off per group, or one shared cut-off?
+- **Proposal:** each reference group (ISIC train dermoscopy; Fitzpatrick17k clinical pool) gets its own quality cut-offs. The scope step finds the nearer group, and that group's cut-offs then judge the photo. A clinical photo is never judged by dermoscopy standards, which is the reason the plan has two groups.
+- Alternative: the stricter of the two cut-offs for every photo. This would reject many good phone photos (ISIC's white-pixel cut-off is 0.04%).
+
+## Q2. Is "1% fails" per measure or for the whole gate?
+- With four quality measures at 1% each, 2.9% of ISIC train fails at least one (job 23429).
+- **Proposal:** 1% for the whole gate per group. Each measure's share is lowered (Bonferroni-style, then adjusted) until the joint failure share on the fit set is 1%, so the plan's sentence holds as a person would read it.
+
+## Q3. Scope cut-off without in-sample bias
+- A Mahalanobis distance computed on the same images used to fit the mean and covariance runs low in 1,536 dimensions. A cut-off at the in-sample 99th percentile would then reject more than 1% of new ISIC photos.
+- **Proposal:** cross-fit within ISIC train (5 folds by lesion group). Fit the mean and covariance on 4 folds, compute distances on the fifth, and set the 99th-percentile cut-off on these out-of-fold distances. Use a shrinkage covariance (Ledoit–Wolf), because 1,536 dimensions is large.
+
+## Also for the supervisor
+- `exposure_black` is fitted at 0.398: a photo with about 40% pure-black pixels still passes on ISIC. This is likely dermoscopy vignetting. It must be checked against the clinical reference before the gate is used.
+- `short_side` reaches 0% rejection at 450 px because of ties in a discrete variable; any photo below 450 px on its short side gets `RETAKE`.
+- The 50,000,000-pixel decode cap is an engineering limit, not fitted.
+- **T11.3 needs 100 everyday non-skin photos.** Proposed source: Open Images V7 validation images with a per-image CC-BY licence. Not downloaded; Parth must approve the source first.
