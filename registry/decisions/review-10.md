@@ -84,3 +84,15 @@
   - **F5:** declare `safetensors` in the `features` extra.
 - **Optional in this cycle:** F6 (warn on any MILK10k archive whose name contains "Test" and is not the registered one), F7 (refuse untracked files under `src/`).
 - No other changes. The numeric comparison from 23338 stands; the wrapper code must not change except as F-items require.
+
+## Repair cycle 2 (559b37f): fixes in, back to the same reviewer
+- The branch was squashed and rebased onto main b4e9fce: Task 10 is now one commit. Against b0c263f, the task files change by 263 insertions and 18 deletions (features.py, test_features.py, pyproject.toml, features.sh).
+- **Implementer jobs:**
+  - 23393: red attempt void (the test file lacked an import; 8 failed, 89 passed).
+  - 23394 red stage: 5 failed, 92 passed against the cycle-1 features.py. The F3 and mutant-A tests pass on the old code; their red evidence is the mutant runs.
+  - 23394 green (fresh clone): make test 780 passed, 14 deselected; 129 tracked files clean; `-m real tests/scoring` 4 passed.
+  - 23394 mutants: A, J, P4, part-finite-check-removed and job-`none`-treated-as-dead all killed.
+  - 23394 features.sh: clean bench 0; tracked edit refused (2); untracked file under `src/` refused (2, F7); wrong checksum refused (1).
+- **Done:** F1–F5 required items, and the optional F6 and F7.
+- **Not run:** a successful default extract through `features.sh` (needs a registered checksum; covered by a unit test instead). Slurm accounting state for 23394 not read by the implementer.
+- **Rule break:** `python3 -c 1` on the Mac in cycle 1, disclosed again. Logged in process-deviations.
