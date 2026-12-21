@@ -2,12 +2,13 @@
 
 `check(image_bytes, gate)` runs the gate's measures in order. Quality measures (stage "quality") give RETAKE with
 the names of every failing measure. The scope measure (stage "scope") runs only when the quality measures pass,
-and gives OUT_OF_SCOPE. A measure is one entry (name, stage, which side fails, compute function), so a later
-measure (sensor noise, decision D12) is one more entry; none is added here.
+and gives OUT_OF_SCOPE. A gate must hold every required measure (REQUIRED_MEASURES), with a finite cut-off each.
+A measure that raises, or gives a non-finite value, is a failed measure (RETAKE). An outer guard makes any other
+internal exception a RETAKE too, so `check` never raises on image data.
 
 Cut-offs are fitted, never typed: `fit_cutoffs` sets each one at the 1% tail of a reference group. The fit is
-recorded in configs/gate.yaml with the hashes of its inputs. `load_gate` refuses to run while any reference
-group is unfitted, and the scope measure refuses to run on the dermoscopy reference alone (plan 6.3, item 1).
+recorded in configs/gate.yaml with the commit it ran from and the hashes of its outputs. `load_gate` refuses to run
+while any reference group is unfitted, and the scope measure refuses to run on the dermoscopy reference alone.
 """
 
 from __future__ import annotations
@@ -19,7 +20,9 @@ import io
 import json
 import math
 import os
+import re
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import warnings
@@ -46,12 +49,22 @@ WORK_SIDE = 512
 TARGET_SHARE = 0.01
 PASS, RETAKE, OUT_OF_SCOPE = "PASS", "RETAKE", "OUT_OF_SCOPE"
 QUALITY, SCOPE = "quality", "scope"
-REFERENCE_GROUPS = ("isic2019_train", "fitzpatrick17k_pool")
+REFERENCE_GROUPS = ("isic2019_train", "fitzpatrick17k_pool")  # closed allowlist (R11 M6)
+REQUIRED_MEASURES: Mapping[str, str] = {
+    "short_side": QUALITY, "blur": QUALITY, "exposure_black": QUALITY, "exposure_white": QUALITY, "scope": SCOPE,
+}
 ISIC_DATASET = "isic2019"
 ISIC_FIT_SPLIT = "train"
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png")
+ALLOWED_FORMATS = ("JPEG", "PNG")  # R11 L10: the only formats decoded
+# Engineering limits, not fitted. A photo whose long side is more than MAX_ASPECT times its short side is refused
+# before any resize. The 512-short-side working copy is then at most 512 x 4096 px (2 MP), and WORK_MAX_PIXELS
+# bounds the working copy itself (R11 H1).
+MAX_ASPECT = 8.0
+WORK_MAX_PIXELS = 4_194_304
 COPY_CHUNK = 1 << 24
 RIDGE = 1e-6  # relative ridge on the covariance before inversion (scope)
+COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
 
 class GateError(Exception):
@@ -84,6 +97,13 @@ class Measure:
             raise GateError(f"measure {self.name!r}: bad stage {self.stage!r} or side {self.fails!r}")
 
 
+def _is_finite(value: object) -> bool:
+    try:
+        return math.isfinite(float(value))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+
+
 @dataclass(frozen=True)
 class Gate:
     measures: tuple[Measure, ...]
@@ -94,9 +114,18 @@ class Gate:
         names = [m.name for m in self.measures]
         if len(set(names)) != len(names):
             raise GateError(f"duplicate measure names: {names}")
-        missing = [n for n in names if n not in self.cutoffs]
+        missing = [n for n in REQUIRED_MEASURES if n not in names]
         if missing:
-            raise GateError(f"no cut-off for measures {missing}")
+            raise GateError(f"gate is missing required measures {missing}")
+        for m in self.measures:
+            if m.name in REQUIRED_MEASURES and m.stage != REQUIRED_MEASURES[m.name]:
+                raise GateError(f"measure {m.name!r} must have stage {REQUIRED_MEASURES[m.name]!r}")
+        missing_cut = [n for n in names if n not in self.cutoffs]
+        if missing_cut:
+            raise GateError(f"no cut-off for measures {missing_cut}")
+        bad = [k for k, v in self.cutoffs.items() if not _is_finite(v)]
+        if bad:
+            raise GateError(f"non-finite cut-off(s) {bad}")
         if self.max_pixels <= 0:
             raise GateError("max_pixels must be positive")
 
@@ -108,12 +137,22 @@ class ScopeReference:
     precision: np.ndarray
     pipeline_hash: str
 
+    def __post_init__(self) -> None:
+        if self.name not in REFERENCE_GROUPS:
+            raise GateError(f"{self.name!r} is not an allowed reference group {REFERENCE_GROUPS}")
+        if not (np.all(np.isfinite(self.mean)) and np.all(np.isfinite(self.precision))):
+            raise GateError(f"reference {self.name!r} has a non-finite mean or precision")
+
+
+def work_size(width: int, height: int) -> tuple[int, int]:
+    """The size of the working copy: short side WORK_SIDE, aspect ratio kept."""
+    scale = WORK_SIDE / min(width, height)
+    return max(1, round(width * scale)), max(1, round(height * scale))
+
 
 def to_work(img: Image.Image) -> Image.Image:
     """The short side resized to WORK_SIDE (bilinear), aspect ratio kept."""
-    w, h = img.size
-    scale = WORK_SIDE / min(w, h)
-    return img.resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.BILINEAR)
+    return img.resize(work_size(*img.size), Image.BILINEAR)
 
 
 def _short_side(orig: Image.Image, work: Image.Image) -> float:
@@ -150,6 +189,19 @@ def _fails(measure: Measure, value: float, cutoff: float) -> bool:
     return value < cutoff if measure.fails == "low" else value > cutoff
 
 
+def _value(measure: Measure, orig: Image.Image, work: Image.Image) -> float | None:
+    """The measure's value, or None when the measure raises (a failed measure, R11 M4)."""
+    try:
+        return float(measure.compute(orig, work))
+    except Exception:
+        return None
+
+
+def _measure_fails(measure: Measure, orig: Image.Image, work: Image.Image, cutoff: float) -> bool:
+    value = _value(measure, orig, work)
+    return value is None or _fails(measure, value, cutoff)
+
+
 def _refuse_before_decode(data: bytes, max_pixels: int) -> str | None:
     """Reads the header only. Returns a RETAKE reason, or None when the image may be decoded."""
     if not data:
@@ -158,18 +210,33 @@ def _refuse_before_decode(data: bytes, max_pixels: int) -> str | None:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", Image.DecompressionBombWarning)
             with Image.open(io.BytesIO(data)) as head:
-                width, height = head.size
+                fmt, (width, height) = head.format, head.size
     except Image.DecompressionBombError:
         return "oversized"
     except Exception:  # any header problem is an unreadable photo (T11.1), never an exception
         return "unreadable"
+    if fmt not in ALLOWED_FORMATS:
+        return "unsupported_format"
+    if width < 1 or height < 1:
+        return "unreadable"
     if width * height > max_pixels:
+        return "oversized"
+    if max(width, height) > MAX_ASPECT * min(width, height):
+        return "extreme_aspect"
+    if math.prod(work_size(width, height)) > WORK_MAX_PIXELS:
         return "oversized"
     return None
 
 
 def check(image_bytes: bytes, gate: Gate) -> GateResult:
-    """PASS, RETAKE or OUT_OF_SCOPE for one image. Never raises on bad image data."""
+    """PASS, RETAKE or OUT_OF_SCOPE for one image. Never raises: an internal error is a RETAKE."""
+    try:
+        return _check(image_bytes, gate)
+    except Exception:  # outer guard (R11 M4); the per-measure handling above is the primary defence
+        return GateResult(RETAKE, ("internal_error",))
+
+
+def _check(image_bytes: bytes, gate: Gate) -> GateResult:
     refusal = _refuse_before_decode(image_bytes, gate.max_pixels)
     if refusal is not None:
         return GateResult(RETAKE, (refusal,))
@@ -180,12 +247,17 @@ def check(image_bytes: bytes, gate: Gate) -> GateResult:
     work = to_work(orig)
     failed = tuple(
         m.name for m in gate.measures
-        if m.stage == QUALITY and _fails(m, m.compute(orig, work), gate.cutoffs[m.name])
+        if m.stage == QUALITY and _measure_fails(m, orig, work, gate.cutoffs[m.name])
     )
     if failed:
         return GateResult(RETAKE, failed)
     for m in gate.measures:
-        if m.stage == SCOPE and _fails(m, m.compute(orig, work), gate.cutoffs[m.name]):
+        if m.stage != SCOPE:
+            continue
+        value = _value(m, orig, work)
+        if value is None:
+            return GateResult(RETAKE, (m.name,))
+        if _fails(m, value, gate.cutoffs[m.name]):
             return GateResult(OUT_OF_SCOPE, (m.name,))
     return GateResult(PASS, ())
 
@@ -195,19 +267,30 @@ def mahalanobis(x: np.ndarray, ref: ScopeReference) -> float:
     return float(np.sqrt(d @ ref.precision @ d))
 
 
-def scope_measure(extractor: Extractor, references: Sequence[ScopeReference]) -> Measure:
-    """Distance to the nearer reference group. Needs both groups; the dermoscopy reference alone is refused."""
-    names = {r.name for r in references}
+def validate_references(references: Sequence[ScopeReference], pipeline_hash: str) -> None:
+    """The whole reference set, before any scoring: no duplicates, both groups present, same pipeline, finite."""
+    names = [r.name for r in references]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise GateError(f"duplicate reference groups {dup}")
     missing = [g for g in REFERENCE_GROUPS if g not in names]
     if missing:
         raise GateNotReady(f"scope needs both reference groups; missing {missing}")
     for r in references:
-        if r.pipeline_hash != extractor.pipeline_hash:
+        if r.pipeline_hash != pipeline_hash:
             raise GateError(f"scope reference {r.name!r} was fitted with a different pipeline_hash")
+        if not (np.all(np.isfinite(r.mean)) and np.all(np.isfinite(r.precision))):
+            raise GateError(f"reference {r.name!r} has a non-finite mean or precision")
+
+
+def scope_measure(extractor: Extractor, references: Sequence[ScopeReference]) -> Measure:
+    """Distance to the nearer reference group. Needs both groups; the dermoscopy reference alone is refused."""
+    validate_references(references, extractor.pipeline_hash)
+    refs = tuple(references)
 
     def distance(orig: Image.Image, work: Image.Image) -> float:
         x = embed(extractor, [orig])[0].astype(np.float64)
-        return min(mahalanobis(x, r) for r in references)
+        return min(mahalanobis(x, r) for r in refs)
 
     return Measure("scope", SCOPE, "high", distance)
 
@@ -217,6 +300,8 @@ def fit_scope_reference(name: str, features: np.ndarray, pipeline_hash: str) -> 
     x = np.asarray(features, dtype=np.float64)
     if x.ndim != 2 or x.shape[0] <= x.shape[1]:
         raise FitError(f"need a 2-D feature matrix with more rows than columns, got {x.shape}")
+    if not np.all(np.isfinite(x)):
+        raise FitError("scope features contain non-finite values (NaN or inf); refusing to fit")
     mean = x.mean(axis=0)
     cov = np.cov(x, rowvar=False)
     d = cov.shape[0]
@@ -277,6 +362,18 @@ def rows_for_fit(split: pd.DataFrame, ids: Sequence[str]) -> pd.DataFrame:
     return rows
 
 
+def fit_commit() -> str:
+    """The commit the fit runs from. It must be a full sha that exists in this repository (R11 L12)."""
+    commit = os.environ.get("TRIAGE_GIT_COMMIT", "")
+    if not COMMIT_RE.fullmatch(commit):
+        raise FitError("TRIAGE_GIT_COMMIT must be the full 40-character commit the fit runs from; refusing to fit")
+    probe = subprocess.run(["git", "-C", str(REPO_ROOT), "cat-file", "-e", f"{commit}^{{commit}}"],
+                           capture_output=True)
+    if probe.returncode != 0:
+        raise FitError(f"commit {commit} is not in the repository; refusing to fit")
+    return commit
+
+
 @contextmanager
 def _staged_zip(tar: tarfile.TarFile, member: tarfile.TarInfo, local_tmp: str) -> Iterator[Path]:
     """Copy one zip out of the tar to node-local storage with chunked writes (cluster.md, Errno 14 on /scratch)."""
@@ -310,6 +407,7 @@ def fit_isic_reference(tar_path: str | Path, split_csv: str | Path, checksum_fil
     Only ISIC train ids are decoded. Calib, test and other rows are counted and never read. Every train image is
     either measured or listed as a failure; nothing is dropped silently. Writes one CSV row per train image.
     """
+    commit = fit_commit()
     tar_path, split_csv = Path(tar_path), Path(split_csv)
     tar_sha = _sha256_file(tar_path)
     registered = Path(checksum_file).read_text().split()[0]
@@ -385,7 +483,7 @@ def fit_isic_reference(tar_path: str | Path, split_csv: str | Path, checksum_fil
         "tar_sha256": tar_sha,
         "split_csv_sha256": _sha256_file(split_csv),
         "checksum_file": str(checksum_file),
-        "commit": os.environ.get("TRIAGE_GIT_COMMIT", "unknown"),
+        "commit": commit,
         "split_selection": f"split == {ISIC_FIT_SPLIT!r}",
         "n_train_ids": len(train_ids),
         "n_measured": len(measured_ids),
@@ -401,8 +499,15 @@ def fit_isic_reference(tar_path: str | Path, split_csv: str | Path, checksum_fil
 
 
 def load_gate(path: str | Path = GATE_PATH) -> Gate:
-    """Refuses while any reference group is unfitted. The ready state is not built yet (see gate.yaml)."""
+    """Refuses while any reference group is unfitted. Checks the groups and cut-offs in the file first (R11 H2, M6)."""
     cfg = yaml.safe_load(Path(path).read_text())
+    for group, ref in cfg["references"].items():
+        if group not in REFERENCE_GROUPS:
+            raise GateError(f"{group!r} is not an allowed reference group {REFERENCE_GROUPS}")
+        for name, entry in (ref.get("cutoffs") or {}).items():
+            value = entry.get("value")
+            if not _is_finite(value):
+                raise GateError(f"{group}.{name}: non-finite cut-off {value!r}")
     open_groups = [
         f"{name}: {ref.get('reason', 'unfitted')}"
         for name, ref in cfg["references"].items() if ref.get("status") != "fitted"
