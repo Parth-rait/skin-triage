@@ -55,16 +55,16 @@ models:
     source_refs: "config.json in the pinned revision: pretrained_cfg input_size [3,288,288] (train), test_input_size [3,320,320] (test), crop_pct 1.0, bicubic. The model card says train 288, test 320 and its usage snippet resolves the data config with timm resolve_model_data_config(model), without use_test_size, giving 288. Used here: 288 (orchestrator ruling, review-10 item 2; same as Task 13). The weights config.json sets crop_pct 1.0 (the value we use, implemented by resize == crop == 288). timm's registry gives crop_pct 0.875 for this name; that value is not used. The real-weights test checks timm resolve_data_config without use_test_size, and it checks crop_pct 1.0."
 
   panderm_base:
-    status: needs_human
+    status: ready
     entrypoint: "panderm_base_patch16_224 from classification/models/modeling_finetune.py, head replaced by Identity (PanDerm_Base_LP)"
     licence: "CC-BY-NC-ND 4.0, academic research only (plan.md 2.5). Never in the app. Do not share modified weights"
     source: "SiyuanYan1/PanDerm, GitHub, pinned commit; linear probe script classification/script/lp_reproduce.sh and linear_eval.py"
     source_url: "https://github.com/SiyuanYan1/PanDerm"
     revision: "fd7a80748ba7fc3e203fed88f909f4689d0d6f24"
     checkpoint: "panderm/panderm_bb_data6_checkpoint-499.pth"
-    checkpoint_url: "not fetched. Human download from the Google Drive link in the PanDerm README (Task 1.4)"
-    checkpoint_bytes: null
-    checkpoint_sha256: null
+    checkpoint_url: "https://drive.google.com/file/d/17J4MjsZu3gdBP6xAQi_NMDVvH65a00HB (public link in the PanDerm README; fetched 2026-12-21 on the cluster login node after Parth approved, decision 2026-12-21-14)"
+    checkpoint_bytes: 343298382
+    checkpoint_sha256: "be1e0fb108b3bc58721cb5195f136c948160799438f222acf1fd142230ac1ff1"
     input_size: 224
     resize: 256
     crop: 224
