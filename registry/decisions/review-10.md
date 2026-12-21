@@ -96,3 +96,19 @@
 - **Done:** F1–F5 required items, and the optional F6 and F7.
 - **Not run:** a successful default extract through `features.sh` (needs a registered checksum; covered by a unit test instead). Slurm accounting state for 23394 not read by the implementer.
 - **Rule break:** `python3 -c 1` on the Mac in cycle 1, disclosed again. Logged in process-deviations.
+
+## Cycle 3 review (559b37f): CHANGES_REQUIRED, lock code only
+- **Reviewer:** the same code-reviewer. Logs in `~/skin-triage-run/review10c/logs/`.
+- **Jobs:** 23396 fresh clone, make test 780 passed, 14 deselected, 129 files clean; `-m real` 9 passed. 23397 mutants: baseline 97 passed; A, J, P4, Q1–Q4 and Q6 killed; Q5 (F6 warning removed) survived. 23399 probes and features.sh checks; 23400 F7 control; 23401 cleanup. All COMPLETED 0:0.
+- **Met:** F1, F2, F3, F5, F7; F4 in part. The model wrapper code is unchanged since the numerics check.
+- **Findings:**
+  - N1 (medium): a lock takeover deletes the stale path without checking it still holds the record it read, so a concurrent run's fresh lock can be deleted (probe T1).
+  - N2 (medium): if writing the lock record fails after the exclusive create, the lock file is left behind (probe L6). A new process recovers, because the pid is dead.
+  - N3 (low): the F6 warning has no test (Q5 survives).
+  - N4 (low): `features.sh` misses a gitignored file under `src/` (`--exclude-standard`).
+  - N5 (info): "real 4 passed" is `tests/scoring` only; `-m real` over the whole suite gives 9. Both counts are right; no change needed.
+
+**Orchestrator ruling**
+- Fix N1–N4 in one narrow cycle. N1: take over by atomically renaming the stale file to a unique name, check that its content equals the record read, then delete it; otherwise back off and refuse. N2: unlink the lock on any exception during create and write, then re-raise. Each gets a test with the same interleaving or failure as the reviewer's probe.
+- **To bound the churn:** verification is narrow. The reviewer reruns probes T1 and L6, mutant Q5, mutants that undo each new fix, and a fresh clone. A new finding outside these four items is recorded as a follow-up, not a new cycle, unless it is high severity or changes a feature value.
+- Context: the plan allows one GPU job at a time, and extraction jobs are submitted only by the orchestrator, so a real concurrent start is unlikely. The fix is still cheap and protects output written once and used everywhere.
