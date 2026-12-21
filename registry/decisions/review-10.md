@@ -135,3 +135,9 @@
   - Logs: `~/skin-triage-run/main/logs/post-merge10-23409.out`, `pm10-skips-23411.out`, `pm10-real-env-23412.out`.
 - **Follow-up F-R4 (process):** a real-marked test skips silently when the paths are unset, so `make test-real` can look green while not running. Either the Makefile sets the paths or real tests fail when they are missing. Until then, every regression sets them.
 - **Still needed for DONE:** the human code reviewer (D8) signs R10; PanDerm weights need Parth's approval (Task 1.4).
+
+## Post-merge: GPU benchmark 23413 and a defect from N4
+- Job 23413 (GPU, `2g.48gb`, cn02, COMPLETED 0:0, 0:16), clean clone of ca74e5f, synthetic images only, 512 images:
+  - DINOv2 ViT-B/14: 257 / 274 / 271 / 274 images/s at batch 16 / 32 / 64 / 128; torch peak memory 0.53 / 0.68 / 0.97 / 1.57 GB. nvidia-smi peak 3,124 MiB. Throughput is flat from batch 32: the GPU is not the limit.
+  - EfficientNet-B3: **refused**, exit 2, "RUN_DIR has untracked files under src/".
+- **Defect:** the DINOv2 run wrote `__pycache__` under `src/`, and the N4 check (no `--exclude-standard`) counts it, so any second run or resume in the same checkout is refused. None of the reviews ran two models or a resume in one checkout. Sent to the implementer as a narrow fix (branch `task-10-fix-pycache`): set `PYTHONDONTWRITEBYTECODE=1` and exclude only `__pycache__` from the `src/` check. Real extraction waits for this fix and the EfficientNet benchmark.
