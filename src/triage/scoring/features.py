@@ -32,6 +32,7 @@ import tarfile
 import tempfile
 import warnings
 import time
+import uuid
 import zipfile
 import zlib
 from importlib import metadata
@@ -783,10 +784,17 @@ def _slurm_job_running(job_id: str) -> bool:
     return bool(out.stdout.strip())
 
 
-def _read_lock(lock: Path) -> dict:
+def _read_bytes(path: Path) -> bytes | None:
     try:
-        return json.loads(lock.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _parse_lock(raw: bytes, lock: Path) -> dict:
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
         raise FeatureError(f"{lock} is unreadable ({exc}); if no run is active, delete it and run again") from exc
 
 
@@ -804,27 +812,63 @@ def _proven_dead(held: dict) -> bool:
     return not _slurm_job_running(job)
 
 
+def _take_over(lock: Path, raw: bytes) -> None:
+    """Remove a lock that was proven dead, without ever deleting another run's lock (review-10 N1).
+
+    The stale file is renamed to a unique name first. Only if its content equals the record that was proven dead
+    is it deleted. Otherwise another run's lock has replaced it in the meantime: it is put back with a link
+    (which never overwrites) and this run refuses.
+    """
+    stale = lock.with_name(f"{lock.name}.stale.{socket.gethostname()}.{os.getpid()}.{uuid.uuid4().hex}")
+    try:
+        os.rename(lock, stale)
+    except FileNotFoundError:
+        return  # released meanwhile; the caller retries the exclusive create
+    if stale.read_bytes() == raw:
+        stale.unlink(missing_ok=True)
+        return
+    try:
+        os.link(stale, lock)
+    except FileExistsError:
+        raise FeatureError(
+            f"{lock} changed during takeover and could not be restored; the moved file is {stale}. "
+            "Check it before running again."
+        )
+    stale.unlink(missing_ok=True)
+    raise FeatureError(
+        f"{lock} changed during takeover: another run holds it now and its lock is restored. "
+        "Run again after that run ends."
+    )
+
+
 def _acquire_lock(work: Path, out: Path) -> Path:
     """One writer per output. The lock is created with O_CREAT|O_EXCL. A lock is taken over only when proven dead."""
     lock = work / LOCK_NAME
     record = json.dumps({"job_id": os.environ.get("SLURM_JOB_ID", "none"), "host": socket.gethostname(),
                          "pid": os.getpid(), "output": str(out)}, sort_keys=True).encode("utf-8")
-    for attempt in range(2):
+    for _ in range(3):
         try:
             fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
         except FileExistsError:
-            held = _read_lock(lock)
-            if attempt == 1 or not _proven_dead(held):
+            raw = _read_bytes(lock)
+            if raw is None:
+                continue  # released between the failed create and the read
+            held = _parse_lock(raw, lock)
+            if not _proven_dead(held):
                 raise FeatureError(
                     f"another run holds {lock} (job {held.get('job_id')} on {held.get('host')}, pid {held.get('pid')}). "
                     f"If that job has ended, delete {lock} and run again; the run resumes from the finished parts."
                 )
-            lock.unlink(missing_ok=True)  # proven dead: remove the stale lock and create ours exclusively
+            _take_over(lock, raw)
             continue
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(record)
-            fh.flush()
-            os.fsync(fh.fileno())
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(record)
+                fh.flush()
+                os.fsync(fh.fileno())
+        except BaseException:
+            lock.unlink(missing_ok=True)  # our own lock only: it was created by this call
+            raise
         return lock
     raise FeatureError(f"could not create {lock}")
 

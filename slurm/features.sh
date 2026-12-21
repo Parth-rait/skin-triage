@@ -31,7 +31,7 @@ MODE="${MODE:-extract}"
 cd "$RUN_DIR"
 git rev-parse --verify -q HEAD >/dev/null || { echo "RUN_DIR is not a git checkout" >&2; exit 2; }
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then echo "RUN_DIR has uncommitted changes to tracked files; refusing to run" >&2; exit 2; fi
-if [ -n "$(git ls-files --others --exclude-standard -- src/)" ]; then echo "RUN_DIR has untracked files under src/; refusing to run" >&2; exit 2; fi
+if [ -n "$(git ls-files --others -- src/)" ]; then echo "RUN_DIR has untracked files under src/; refusing to run" >&2; exit 2; fi
 export TRIAGE_GIT_COMMIT="$(git rev-parse HEAD)"
 
 export HF_HOME="/scratch/$USER/triage/cache/hf"

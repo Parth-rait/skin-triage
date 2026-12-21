@@ -1255,3 +1255,70 @@ def test_f5_features_extra_declares_safetensors():
     data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     names = {re.split(r"[<>=!~\[ ;]", item)[0].lower() for item in data["project"]["optional-dependencies"]["features"]}
     assert "safetensors" in names
+
+
+# ---------- repair cycle 3 (review-10 cycle 3): N1 takeover race, N2 cleanup on failure, N3 F6 warning ----------
+
+def _lock_record(job: str, output: str) -> bytes:
+    return json.dumps({"job_id": job, "host": socket.gethostname(), "pid": os.getpid(), "output": output},
+                      sort_keys=True).encode("utf-8")
+
+
+def test_n1_takeover_race_leaves_the_other_runs_lock_intact(tmp_path, monkeypatch):
+    """Probe T1: run X reads a dead holder's lock; run Y takes it over and creates its lock; then X continues.
+
+    X must be refused and Y's lock must stay where Y put it.
+    """
+    out = tmp_path / "t1" / "x.parquet"
+    work = F.work_dir_for(out)
+    work.mkdir(parents=True)
+    lock = work / F.LOCK_NAME
+    dead_record = json.dumps({"job_id": "999", "host": socket.gethostname(), "pid": _dead_pid()}).encode("utf-8")
+    lock.write_bytes(dead_record)
+    real_proven_dead = F._proven_dead
+    y_record = _lock_record("y-run", str(out))
+
+    def run_y_then_answer(held):
+        # Run Y, between X's read and X's rename: it moves the dead holder's lock away and creates its own.
+        if not monkeypatch_state:
+            monkeypatch_state.append("Y ran")
+            os.rename(lock, lock.with_name(lock.name + ".y-stale"))
+            (lock.with_name(lock.name + ".y-stale")).unlink()
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(y_record)
+        return real_proven_dead(held)
+
+    monkeypatch_state: list[str] = []
+    monkeypatch.setattr(F, "_proven_dead", run_y_then_answer)
+    with pytest.raises(FeatureError, match="holds"):
+        F._acquire_lock(work, out)
+    assert monkeypatch_state == ["Y ran"]
+    assert lock.read_bytes() == y_record, "run X deleted run Y's lock"
+
+
+def test_n2_failed_lock_write_leaves_no_lock_file(tmp_path, monkeypatch):
+    out = tmp_path / "n2" / "x.parquet"
+    work = F.work_dir_for(out)
+    work.mkdir(parents=True)
+
+    def disk_full(fd):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "fsync", disk_full)
+    with pytest.raises(OSError, match="No space"):
+        F._acquire_lock(work, out)
+    assert not (work / F.LOCK_NAME).exists(), "a failed create must not leave a lock behind"
+
+
+def test_n3_f6_warning_for_an_unregistered_test_like_archive(tmp_path):
+    train = _zip([("ISIC_0000100.jpg", _jpg(100))])
+    extra = _zip([("ISIC_0000300.jpg", _jpg(300))])
+    tar = _tar(tmp_path / "f6.tar", [
+        ("milk10k/MILK10k_Training_Input.zip", train),
+        ("milk10k/MILK10k_Test_Input_extra.zip", extra),
+    ])
+    with pytest.warns(UserWarning, match="looks like a test archive"):
+        out = _extract(make_stub_extractor(), tar, tmp_path / "f6" / "x.parquet", dataset="milk10k")
+    manifest = json.loads(out.with_name("x.manifest.json").read_text(encoding="utf-8"))
+    assert manifest["archive_warnings"] == ["MILK10k_Test_Input_extra"]
