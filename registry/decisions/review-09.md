@@ -56,3 +56,12 @@ Both go back to the implementer together with the audit findings, as one repair 
 - F2: a real-data test that the two ISIC lesion keys define the same lesions.
 - F9 is the orchestrator's: decision 09 now notes that 11 patients span splits in the final build.
 - The auditor again ran `python3 -c 1` twice on the login node. It is logged.
+
+## Repair cycle 1 (ab085b1): fixes in, back to the auditor
+- **Implementer jobs:**
+  - Red 23361: 14 failed, 55 passed.
+  - Builds 23363 and 23364: run at the same time, all seven sha256 identical.
+  - 23366 failed: a test bug and a wrong count in the F2 assertion, both fixed.
+  - **Final fresh clone 23369, COMPLETED 0:0:** make test 748 passed, 135 tracked files clean; make test-real 9 passed; split sha256 OK.
+- **`cluster_id` added:** every row keeps its group and split, checked row by row for the source split and both draw-0 files. The file hashes change only because a column was added.
+- **MIDAS:** the implementer rightly did not make it test-only. Only DDI is test-only (plan 6.1). The orchestrator's brief was loosely worded; MIDAS stays a target dataset.
