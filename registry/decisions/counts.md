@@ -249,3 +249,11 @@ Two clinical and three dermoscopic pairs. Each lesion ID is different; the photo
 - **F7:** the cross-dataset branch is `_check_cross_dataset`, a second line behind the group check. A unit test calls it directly on a frame built to bypass the group check.
 - **F8:** `slurm/task9_span_check.sh` now uses relative `--output` and `--error` paths. No personal path is in the task 9 code.
 - **Open point (F5):** the review asks that `midas` be rejected in a non-test split "where not allowed". No rule in plan 6.1 or decision 09 makes MIDAS test-only. Only DDI is test-only. MIDAS is recognised as a known name and is allowed in target splits as before. Needs a human decision if MIDAS must be test-only.
+
+## Statistical adequacy of the calibration SCC count (note, 2026-12-21)
+- 37 confirmed SCC lesions in calibration meets the D6 floor of 30. That is an eligibility rule, not a precision claim. Patient- and dataset-level independence are handled separately (decision 09; T9.4).
+- With 37 SCC cancers:
+  - zero observed misses gives a one-sided 95% Clopper–Pearson upper bound of 1 − 0.05^(1/37) ≈ **7.8%**, already above the 5% promise;
+  - one miss gives an upper bound above 12%.
+- 37 is below n_min = 45, so a threshold fitted on SCC alone would refer everyone.
+- **Consequence:** the guarantee is fitted on all calibration cancers pooled (MEL 251 + BCC 152 + SCC 37). SCC-specific miss rates are **descriptive**, always shown with their interval and n, and are never claimed to meet 5% alone. The preregistration (Task 15) must say so.

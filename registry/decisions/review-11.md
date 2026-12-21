@@ -41,3 +41,8 @@
 - `check()` gets an outer guard: any exception gives RETAKE. Each named defect must also be fixed directly and tested; the guard is not the fix.
 - The reviewer's advice on decision 15 is added to that record for the supervisor. The cut-off method is not changed in this cycle.
 - **Rule note:** the reviewer used `sleep` inside `hpc_run` twice; disclosed.
+
+## Notes added 2026-12-21 (orchestrator, prompted by an outside review pasted by Parth)
+- **H1 memory figure, derivation:** a 1 × 50,000 px image, resized to a 512 px short side with the aspect ratio kept, becomes 512 × 25,600,000 = 1.31e10 px. Stored as RGB uint8 (3 bytes per pixel), one copy needs about 39 GB; float32 would be 4× that. The fix must refuse extreme aspect ratios **before** any resize, and a test must show peak memory stays bounded.
+- **Open Images fetch bug:** `~/skin-triage-run/task-11-gate/openimages_build.sh` compared the list's `OriginalMD5` with `md5sum` hex after lowercasing it. Open Images gives `OriginalMD5` in **base64**, so every download failed: 2,031 MD5_FAIL, 0 kept. The script ran unattended on the login node for 72 minutes after its agent ended. The orchestrator stopped it (PIDs 673645 and 673735) and removed its `.part` files. **Fix:** compare base64 of the binary digest (`md5sum` hex → `xxd -r -p | base64`, or `openssl md5 -binary | base64`). Never lowercase base64. Stop after N consecutive failures instead of running through the whole list.
+- **Follow-up from L10 is now tracked in `registry/tasks.yaml`** under Task 10: `features.py decode_image` needs the same format allowlist and aspect-ratio guard before any caller decodes untrusted uploads (Task 21).

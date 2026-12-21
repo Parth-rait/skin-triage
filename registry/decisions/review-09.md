@@ -80,3 +80,12 @@ Both go back to the implementer together with the audit findings, as one repair 
 - **Not checked:** the F1 texture evidence (accepted from 23352), T9.6 (Mac vs cluster hashes), the full counts.md text for F6/F1 (grepped only), membership for draws other than 0, 1, 57, 199 (covered by the target_draws sha256).
 - **Merged** into main as b2022ed. Post-merge regression 23395 (cn02, COMPLETED 0:0, 3:08): make test 748 passed, 14 deselected, 135 tracked files clean; test-slow 5 passed; test-real 9 passed; all 7 split sha256 OK. Log `~/skin-triage-run/main/logs/post-merge9-23395.out`.
 - **Still needed for DONE:** the human data reviewer (D8) signs R9, and the supervisor confirms provisional decisions 08 and 09.
+
+## Post-approval finding (2026-12-21, orchestrator, prompted by an outside review pasted by Parth)
+- **F-chain:** `mark_contradictions` (`src/triage/data/splits.py:135`) compares only directly verified pairs. Take a chain where A–B agree and B–C disagree, with A–C not a verified pair (hash > 4 or SSIM < 0.96). B and C are excluded, but A keeps its label, even though A shares a verified duplicate component with C, which carries a different label. Decision 09 ruling 3 means "the same pixels must not carry two labels", so the check must work on the **verified component**, not the pair.
+- **Effect on the splits:** grouping already uses connected components (`dedupe.components`), so no cluster is ever split across sets. The gap affects only which images are labelled usable. Whether the real data has such a chain is **not yet measured**.
+- **Ruling:** Task 9 is reopened for one narrow fix, test first:
+  - (a) A labelled image is excluded as `contradictory_duplicate` if its verified component (verified links only, not lesion IDs) holds labelled images of two or more subtypes.
+  - (b) A test plants the A–B–C chain.
+  - (c) A real-data job reports how many images this adds.
+  - If the number is 0, the split files and their hashes must come out byte-identical. If it is above 0, the splits get a new version and decision 09 is updated (plan Task 9: "a split change needs a new version and a decision record").
