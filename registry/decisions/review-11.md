@@ -15,3 +15,29 @@
   - the cut-off method questions in provisional decision 15.
 - **Rule notes from the implementer:** a `tar -tf | head` listing of the 9.7 GB tar on the login node; background `sleep` on the Mac while waiting. Nothing downloaded; no GPU used.
 - Sent to `safety-reviewer` for R11 on the code. The fitted values will be re-reviewed once decision 15 is settled.
+
+## Cycle 0 review (ac91424): CHANGES_REQUIRED
+- **Reviewer:** `safety-reviewer` (Haiku, independent). Logs `~/skin-triage-run/review11/`.
+  - 23447: fresh clone, make test 869 passed, 4 skipped, 18 deselected, 146 files clean; HEAD verified. COMPLETED 0:0.
+  - 23448: probes and 18 mutants; 15 killed. M10, M17 and M18 survived; M16 is equivalent. COMPLETED 0:0.
+- **No route found:** corrupt, empty, truncated, wrong-type and random input all give RETAKE without raising; oversized JPEG, BMP and PNG headers are refused before decode; a NaN measure gives RETAKE; a wrong pipeline_hash raises; `load_gate` refuses.
+- **Findings:**
+  - **H1:** a 1 × 50,000 px image passes the pixel cap, but the resize to a 512 short side makes it about 13e9 px, so `check()` raises MemoryError. This is a denial-of-service path, and it breaks "never raises".
+  - **H2:** NaN cut-offs make every measure pass, so status PASS.
+  - **M3:** a Gate with no scope measure, or no measures at all, passes everything.
+  - **M4:** an exception inside a measure escapes `check()`.
+  - **M5:** a NaN reference group is hidden by `min()`, and the result depends on order.
+  - **M6:** unknown or duplicate reference group names are accepted, so a target dataset could become a reference (a leak path).
+  - **L7:** NaN features are accepted when fitting the scope reference.
+  - **M8:** the fit's decode-failure branch is untested (M10 survives), so a silent drop is possible.
+  - **M9:** M17 (fit accepts NaN) and M18 (blur on the original, not the 512 copy) survive.
+  - **L10:** no image-format allowlist.
+  - **L11:** `gate.yaml` cites the squashed fit commit and has no sha256 for the fit outputs.
+  - **L12:** the fit path's leakage guard is untested, and an unknown commit is accepted.
+- Today no caller uses the gate and `load_gate` always refuses, so no live route to MONITOR exists. The findings must still be fixed before any caller is built.
+
+**Orchestrator ruling:** all twelve accepted.
+- The format allowlist goes in `gate.py` only. The matching change in `features.py` `decode_image` (Task 10's file) is a follow-up, so two tasks don't edit one file.
+- `check()` gets an outer guard: any exception gives RETAKE. Each named defect must also be fixed directly and tested; the guard is not the fix.
+- The reviewer's advice on decision 15 is added to that record for the supervisor. The cut-off method is not changed in this cycle.
+- **Rule note:** the reviewer used `sleep` inside `hpc_run` twice; disclosed.

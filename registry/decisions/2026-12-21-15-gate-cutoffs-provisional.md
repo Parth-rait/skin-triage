@@ -19,3 +19,9 @@ Status: provisional, set by the Opus orchestrator. **Needs the supervisor's appr
 - `short_side` reaches 0% rejection at 450 px because of ties in a discrete variable; any photo below 450 px on its short side gets `RETAKE`.
 - The 50,000,000-pixel decode cap is an engineering limit, not fitted.
 - **T11.3 needs 100 everyday non-skin photos.** Proposed source: Open Images V7 validation images with a per-image CC-BY licence. Not downloaded; Parth must approve the source first.
+
+## Safety reviewer's advice (R11, advice only; the supervisor decides)
+- **Q1:** the group is chosen by the scope distance, so a poor photo near the clinical pool would be judged by lenient clinical cut-offs. Until the clinical reference exists, use the stricter of the two groups for blur, short side and exposure, and log which group judged each photo. A photo almost equally near both groups should go to RETAKE or REFER, not to a coin flip.
+- **Q2:** lowering a low-side cut-off such as blur makes it *more* lenient. 1% is a usability target, not a safety one. Set blur and exposure cut-offs against a known-bad set (graded synthetic blur, photos a clinician judged unreadable), with a stated maximum false-PASS rate.
+- **Q3:** agrees with out-of-fold fitting and Ledoit–Wolf, with lesion-grouped folds. Warns that a dermoscopy-only 99th percentile may send every clinical photo to OUT_OF_SCOPE; accept it only after T11.5 runs.
+- **Exposure:** a frame about 40% pure black passing is not safe for clinical use. Use a lower cut-off, or a second rule on the lesion-centred crop, decided with clinical data.
