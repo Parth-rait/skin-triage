@@ -155,3 +155,12 @@
 - 23417 milk10k / DINOv2: COMPLETED 0:0, 1:07. Inputs 11,438; rows 10,480; failures 0; unlabelled test archive skipped 958. tar sha256 matches the registry; pipeline_hash `d6be0395…7de228`.
 - Queued: 23418 milk10k / EfficientNet-B3, 23419 padufes20 / DINOv2, 23421 padufes20 / EfficientNet-B3, 23422 isic2019 / DINOv2, 23423 isic2019 / EfficientNet-B3.
 - PanDerm waits for Parth's approval of the weights download (Task 1.4).
+
+## Extraction progress (21 December)
+- 23418 milk10k / EfficientNet-B3: rows 10,480, failures 0, unlabelled skipped 958.
+- 23419 padufes20 / DINOv2 and 23421 padufes20 / EfficientNet-B3: rows 2,298 each, failures 0.
+- 23422 isic2019 / DINOv2 running; 23423 isic2019 / EfficientNet-B3 queued.
+- **PanDerm** (decision 14), run checkout `extract-ae0d8c6`: 23430 load-and-benchmark check (after 23423), then 23431 milk10k (only if 23430 succeeds), 23432 padufes20, 23433 isic2019, one at a time.
+- Job 23427 `dlhw-all2` (GPU) runs under the same account but is not part of this project; it was not touched.
+- Update: 23422 isic2019 / DINOv2 and 23423 isic2019 / EfficientNet-B3 done, 25,331 rows each, failures 0. PanDerm check 23430 passed (load with the registered sha256; 325–341 images/s; peak 0.50–1.40 GB). 23431 milk10k / PanDerm 10,480 rows and 23432 padufes20 / PanDerm 2,298 rows, failures 0. 23433 isic2019 / PanDerm running.
+- Update: 23433 isic2019 / PanDerm COMPLETED 0:0 (4:33), 25,331 rows, failures 0. **All nine feature sets exist** (3 datasets × DINOv2, EfficientNet-B3, PanDerm), every one with 0 failures. Task 10's "Done when" is met for every available dataset (MIDAS and DDI are test-only and are extracted separately when needed; Fitzpatrick17k has no images).

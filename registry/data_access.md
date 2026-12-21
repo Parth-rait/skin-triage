@@ -24,7 +24,7 @@ Status key: `have` (downloaded, size and checksum recorded), `needs_human` (a pe
 | Fitzpatrick17k-C images | needs_human | none | none |
 | DDI | have (staged 2026-12-21, test-only) | `/scratch/$USER/triage/raw/ddi/` (mode 700) | per-file sha256 list on the cluster; metadata `a26ee40c…7cdd2c` (re-saved copy) |
 | MIDAS | needs_human | none | none |
-| PanDerm-Base weights | needs_human (optional) | none | none |
+| PanDerm-Base weights | have (2026-12-21) | `/scratch/$USER/triage/cache/panderm/` | `be1e0fb1…ac1ff1` |
 | Fitzpatrick17k original images | refused (not scraped) | none | none |
 
 Total on disk: 13,766,403,627 bytes (13.77 GB), as measured by the reviewer in job 23123.
@@ -124,12 +124,13 @@ Notes:
 - Note: the 11,394-image count is from an aggregator and is unverified. Task 7 should count the CSV rows.
 - Note: the derm.cs.sfu.ca page does not host the -C files. The Zenodo record does.
 
-### PanDerm-Base weights — `needs_human` (optional)
+### PanDerm-Base weights — `have` (fetched 2026-12-21, decision 14)
+- **Fetched 2026-12-21** after Parth approved: `/scratch/$USER/triage/cache/panderm/panderm_bb_data6_checkpoint-499.pth`, 343,298,382 bytes, sha256 `be1e0fb1…ac1ff1`, mode 600. Recorded in `configs/models.yaml`.
 - Link (from https://github.com/SiyuanYan1/PanDerm): https://drive.google.com/file/d/17J4MjsZu3gdBP6xAQi_NMDVvH65a00HB/view?usp=sharing
   (the link resolves; its file size is not verified).
 - Licence: CC-BY-NC-ND 4.0. Academic non-commercial research only. Never in the web app. Do not share or modify the weights.
 - The Hugging Face link in that README is for DermLIP_PanDerm, a different model.
-- Not downloaded. It was not in this download set, and Task 1 lists it as a person-only step.
+- (Before 2026-12-21: not downloaded; Task 1 listed it as a person-only step.)
 
 ### Fitzpatrick17k original images — `refused`
 - Not scraped from third-party atlas websites, per the instruction. The option is to obtain them from the
