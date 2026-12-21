@@ -30,3 +30,10 @@ tasks:
   26: {phase: 7, needs: [20, "D5"], state: NOT_STARTED, optional: true}
   27: {phase: 7, needs: [26], state: NOT_STARTED, optional: true}
   28: {phase: 7, needs: [27], state: NOT_STARTED, optional: true}
+  29: {phase: 8, needs: [24, "D11"], state: NOT_STARTED, note: "locked releases, IEC 62304 (decision 13)"}
+  30: {phase: 8, needs: [29], state: NOT_STARTED, note: "risk file ISO 14971; clinician and supervisor sign"}
+  31: {phase: 8, needs: [22, "D11"], state: NOT_STARTED, note: "usability IEC 62366; people run sessions"}
+  32: {phase: 8, needs: [21, 29], state: NOT_STARTED, note: "fault injection"}
+  33: {phase: 8, needs: [29], state: NOT_STARTED, note: "drift monitor and stop rule"}
+  34: {phase: 8, needs: [21, "D11"], state: NOT_STARTED, note: "DPDP privacy; lawyer reviews"}
+  35: {phase: 8, needs: [29, 30], state: NOT_STARTED, note: "QMS starter ISO 13485"}
