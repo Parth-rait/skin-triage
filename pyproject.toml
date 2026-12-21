@@ -18,6 +18,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# Task 10 feature extraction. torch, torchvision and numpy are provided by the cluster module (python/3.13.5 with
+# torch 2.13.0+cu130) and are never installed with pip (review-10 M5). Do not add them here.
+features = ["timm>=1.0.32", "pillow>=13.0", "pyarrow>=26.0", "safetensors>=0.8"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

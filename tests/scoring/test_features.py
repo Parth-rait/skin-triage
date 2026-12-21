@@ -1,0 +1,1257 @@
+"""Tests for feature extraction (plan.md Task 10: T10.1 to T10.5), with the review-10 rulings.
+
+Which tests use what:
+- STUB tests (run in `make test`): a tiny deterministic stub model (make_stub_extractor) on synthetic images.
+  They cover T10.1 to T10.5, the dataset rule, the tar checksum gate, resume refusal, the hash, the config,
+  the decode rules, and the numerics and guard tests.
+- Test-only dataset names (synthetic_stem, synthetic_basename) are accepted only with allow_test_datasets=True.
+  The production names (isic2019, milk10k, padufes20) need the registered checksum file, found under the
+  checksum directory. Tests write their own checksum files into a temporary directory.
+- REAL-WEIGHTS tests (`@pytest.mark.real`): the official DINOv2 ViT-B/14 and timm EfficientNet-B3 weights,
+  on synthetic images, on CPU. They check output width 1,536 and determinism. They need
+  TRIAGE_WEIGHTS_ROOT and TRIAGE_SOURCE_ROOT and are skipped (with the reason) when those are unset.
+- PANDERM tests: the architecture and the weight-check logic, from the pinned PanDerm checkout
+  (TRIAGE_SOURCE_ROOT). No PanDerm checkpoint is needed or used. The checkpoint is a human step.
+No project image (ISIC, MILK10k, PAD-UFES-20, Fitzpatrick, DDI) is read by any test.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import inspect
+import io
+import json
+import os
+import subprocess
+import sys
+import tarfile
+import time
+import tomllib
+import warnings
+import zipfile
+from pathlib import Path
+
+import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
+import re
+import socket
+import pytest
+import torch
+from PIL import Image
+from pydantic import ValidationError
+
+import triage
+from triage.config import REPO_ROOT
+from triage.data.download import recorded_sha256
+from triage.scoring import features as F
+from triage.scoring.crop import centre_crop
+from triage.scoring.features import (
+    FeatureError,
+    ModelSpec,
+    ResumeMismatch,
+    decode_image,
+    embed,
+    extract,
+    load_models,
+    make_stub_extractor,
+    pipeline_hash,
+)
+
+SRC_DIR = Path(triage.__file__).resolve().parents[1]
+WEIGHTS_ROOT = os.environ.get("TRIAGE_WEIGHTS_ROOT")
+SOURCE_ROOT = os.environ.get("TRIAGE_SOURCE_ROOT")
+TEST_DATASETS = ("synthetic_stem", "synthetic_basename")
+PRODUCTION_DATASETS = ("isic2019", "milk10k", "padufes20")
+
+
+def _png(seed: int, size=(40, 30)) -> bytes:
+    rng = np.random.default_rng(seed)
+    arr = rng.integers(0, 256, size=(size[1], size[0], 3), dtype=np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(arr).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _jpg(seed: int, size=(40, 30)) -> bytes:
+    rng = np.random.default_rng(seed)
+    arr = rng.integers(0, 256, size=(size[1], size[0], 3), dtype=np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(arr).save(buf, format="JPEG", quality=95)
+    return buf.getvalue()
+
+
+def _zip(members: list[tuple[str, bytes]]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, data in members:
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+def _tar(path: Path, members: list[tuple[str, bytes]]) -> Path:
+    with tarfile.open(path, "w", format=tarfile.GNU_FORMAT) as tar:
+        for name, data in members:
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return path
+
+
+def _dataset_tar(directory: Path, *, extra: list[tuple[str, bytes]] = ()) -> Path:
+    """A dataset-shaped tar: one ISIC-like zip, a PAD-like outer zip with a nested zip, a corrupt image."""
+    inner = _zip([("PAT_1.png", _png(10)), ("PAT_2.png", _png(11)), ("notes.txt", b"sidecar")])
+    outer = _zip([("pad/inner.zip", inner)])
+    images = _zip(
+        [
+            ("ISIC_0000001.jpg", _jpg(1)),
+            ("ISIC_0000002_downsampled.jpg", _jpg(2)),
+            ("ISIC_0000003.jpg", b"not a jpeg at all"),
+            ("ATTRIBUTION.txt", b"attribution"),
+        ]
+    )
+    members = [
+        ("isic2019/images.zip", images),
+        ("padufes20/outer.zip", outer),
+        ("isic2019/metadata.csv", b"isic_id\nISIC_0000001\n"),
+    ]
+    members.extend(extra)
+    return _tar(directory / "dataset.tar", members)
+
+
+def _checksums(tar: Path, directory: Path | None = None) -> Path:
+    """Write a checksum file for every dataset name used in tests, all matching this tar's sha256."""
+    directory = directory or tar.parent / "checksums"
+    directory.mkdir(parents=True, exist_ok=True)
+    sha = hashlib.sha256(tar.read_bytes()).hexdigest()
+    for name in TEST_DATASETS + PRODUCTION_DATASETS:
+        (directory / f"{name}.tar.sha256").write_text(f"{sha}  {tar.name}\n", encoding="utf-8")
+    return directory
+
+
+def _extract(model, tar: Path, out: Path, *, dataset: str = "synthetic_stem", checksum_dir=None, **kwargs):
+    """Run extract with the checksum gate satisfied by a test checksum directory."""
+    directory = Path(checksum_dir) if checksum_dir is not None else _checksums(tar)
+    return extract(
+        model, tar, out, dataset=dataset, checksum_dir=directory, allow_test_datasets=True, **kwargs
+    )
+
+
+def _read_out(path: Path):
+    table = pq.read_table(path).to_pydict()
+    ids = table["image_id"]
+    feats = np.array([[table[f"f{i}"][r] for i in range(8)] for r in range(len(ids))], dtype=np.float32)
+    return ids, table["pipeline_hash"], feats
+
+
+def _failures(out: Path) -> list[dict]:
+    sidecar = out.with_name(f"{out.stem}.failures.jsonl")
+    return [json.loads(line) for line in sidecar.read_text(encoding="utf-8").splitlines() if line]
+
+
+class _CountingPreprocess:
+    """Wraps a preprocess function and counts how many images were read and transformed."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.calls = 0
+
+    def __call__(self, image):
+        self.calls += 1
+        return self.inner(image)
+
+
+# ---------- T10.1: same image, same features (stub) ----------
+
+def test_t10_1_same_image_same_features_twice():
+    extractor = make_stub_extractor()
+    img = decode_image(_png(3, size=(64, 48)))
+    first = embed(extractor, [img])
+    second = embed(extractor, [img])
+    assert np.max(np.abs(first - second)) <= 1e-5
+    again = embed(make_stub_extractor(), [img])
+    assert np.max(np.abs(first - again)) <= 1e-5
+
+
+# ---------- T10.2: batch order does not matter (stub) ----------
+
+def test_t10_2_batch_order_does_not_matter():
+    extractor = make_stub_extractor()
+    imgs = [decode_image(_png(s, size=(50, 40 + s))) for s in range(4)]
+    forward = embed(extractor, imgs)
+    reverse = embed(extractor, imgs[::-1])[::-1]
+    alone = np.vstack([embed(extractor, [im]) for im in imgs])
+    assert np.max(np.abs(forward - reverse)) <= 1e-4
+    assert np.max(np.abs(forward - alone)) <= 1e-4
+
+
+def test_t10_2_extract_is_independent_of_member_order(tmp_path):
+    members = [("ds/a.zip", _zip([(f"ISIC_{i:07d}.jpg", _jpg(i)) for i in range(7)]))]
+    fwd = _tar(tmp_path / "fwd.tar", members)
+    rev = _tar(tmp_path / "rev.tar", [("ds/a.zip", _zip([(f"ISIC_{i:07d}.jpg", _jpg(i)) for i in reversed(range(7))]))])
+    a = _extract(make_stub_extractor(), fwd, tmp_path / "a" / "f.parquet", batch_size=3, chunk_images=2)
+    b = _extract(make_stub_extractor(), rev, tmp_path / "b" / "f.parquet", batch_size=5, chunk_images=3)
+    ids_a, _, fa = _read_out(a)
+    ids_b, _, fb = _read_out(b)
+    by_id_a = dict(zip(ids_a, fa))
+    by_id_b = dict(zip(ids_b, fb))
+    assert set(by_id_a) == set(by_id_b) and len(by_id_a) == 7
+    for key in by_id_a:
+        assert np.max(np.abs(by_id_a[key] - by_id_b[key])) <= 1e-4
+
+
+# ---------- T10.3: one row per image, or a logged failure ----------
+
+def test_t10_3_one_row_per_image_or_logged_failure(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    out = _extract(make_stub_extractor(), tar, tmp_path / "out" / "all.parquet", chunk_images=2)
+    ids, hashes, _ = _read_out(out)
+    failures = _failures(out)
+    expected_inputs = {"ISIC_0000001", "ISIC_0000002", "ISIC_0000003", "PAT_1", "PAT_2"}
+    assert len(ids) == len(set(ids)), "duplicate rows"
+    assert set(ids) | {f["image_id"] for f in failures} == expected_inputs
+    assert set(ids).isdisjoint({f["image_id"] for f in failures})
+    assert [f["image_id"] for f in failures] == ["ISIC_0000003"]
+    assert failures[0]["error"], "failure must carry the error type"
+    assert set(hashes) == {make_stub_extractor().pipeline_hash}
+
+
+def test_t10_3_duplicate_image_ids_raise(tmp_path):
+    tar = _tar(
+        tmp_path / "dup.tar",
+        [("a/images.zip", _zip([("ISIC_0000001.jpg", _jpg(1))])), ("b/images.zip", _zip([("ISIC_0000001.jpg", _jpg(2))]))],
+    )
+    with pytest.raises(FeatureError, match="duplicate"):
+        _extract(make_stub_extractor(), tar, tmp_path / "dup_out" / "x.parquet")
+
+
+def test_t10_3_model_bug_raises_instead_of_becoming_failures(tmp_path):
+    tar = _tar(tmp_path / "bug.tar", [("a/images.zip", _zip([("ISIC_0000001.jpg", _jpg(1))]))])
+    extractor = make_stub_extractor()
+
+    def broken(_image):
+        raise RuntimeError("transform bug")
+
+    extractor.preprocess = broken
+    with pytest.raises(RuntimeError, match="transform bug"):
+        _extract(extractor, tar, tmp_path / "bug_out" / "x.parquet")
+
+
+def test_t10_3_all_inputs_failing_writes_nothing(tmp_path):
+    tar = _tar(tmp_path / "corrupt.tar", [("a/images.zip", _zip([("ISIC_0000009.jpg", b"not an image")]))])
+    with pytest.raises(FeatureError, match="every one"):
+        _extract(make_stub_extractor(), tar, tmp_path / "corrupt_out" / "x.parquet")
+    assert not (tmp_path / "corrupt_out" / "x.parquet").exists()
+
+
+# ---------- ruling 1: the image-id rule comes from a required dataset name ----------
+
+def test_dataset_has_no_default():
+    assert inspect.signature(extract).parameters["dataset"].default is inspect.Parameter.empty
+
+
+def test_production_rules_are_stem_for_isic_and_milk_and_basename_for_pad():
+    assert F.DATASET_ID_RULES == {"isic2019": "stem", "milk10k": "stem", "padufes20": "basename"}
+
+
+def test_unknown_dataset_raises_before_any_image_is_read(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    counter = _CountingPreprocess(make_stub_extractor().preprocess)
+    extractor = make_stub_extractor()
+    extractor.preprocess = counter
+    with pytest.raises(FeatureError, match="unknown dataset"):
+        _extract(extractor, tar, tmp_path / "u" / "x.parquet", dataset="fitzpatrick17k")
+    assert counter.calls == 0
+
+
+def test_test_dataset_names_need_the_test_flag(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    with pytest.raises(FeatureError, match="unknown dataset"):
+        extract(make_stub_extractor(), tar, tmp_path / "t" / "x.parquet", dataset="synthetic_stem",
+                checksum_dir=_checksums(tar))
+
+
+def test_stem_rule_maps_downsampled_copy_to_its_base_id(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    out = _extract(make_stub_extractor(), tar, tmp_path / "s" / "x.parquet", dataset="synthetic_stem")
+    ids, _, _ = _read_out(out)
+    assert "ISIC_0000002" in ids and "ISIC_0000002_downsampled" not in ids
+
+
+def test_basename_rule_keeps_the_suffix_for_pad_style_ids(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    out = _extract(make_stub_extractor(), tar, tmp_path / "b" / "x.parquet", dataset="synthetic_basename")
+    ids, _, _ = _read_out(out)
+    assert "PAT_1.png" in ids and "PAT_2.png" in ids
+
+
+def test_dataset_is_recorded_in_the_manifest(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    out = _extract(make_stub_extractor(), tar, tmp_path / "m" / "x.parquet", dataset="synthetic_basename")
+    manifest = json.loads(out.with_name("x.manifest.json").read_text(encoding="utf-8"))
+    assert manifest["dataset"] == "synthetic_basename"
+    assert manifest["id_rule"] == "basename"
+
+
+# ---------- ruling 3: the tar must match the registered checksum before any image is read ----------
+
+def test_tar_checksum_match_passes(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    out = _extract(make_stub_extractor(), tar, tmp_path / "ok" / "x.parquet")
+    assert out.exists()
+
+
+def test_tar_checksum_mismatch_stops_before_any_image_is_read(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    cdir = _checksums(tar)
+    (cdir / "synthetic_stem.tar.sha256").write_text("0" * 64 + "  dataset.tar\n", encoding="utf-8")
+    counter = _CountingPreprocess(make_stub_extractor().preprocess)
+    extractor = make_stub_extractor()
+    extractor.preprocess = counter
+    out = tmp_path / "mm" / "x.parquet"
+    with pytest.raises(FeatureError, match="checksum"):
+        _extract(extractor, tar, out, checksum_dir=cdir)
+    assert counter.calls == 0
+    assert not out.exists()
+
+
+def test_missing_checksum_file_stops_before_any_image_is_read(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    empty = tmp_path / "empty_checksums"
+    empty.mkdir()
+    counter = _CountingPreprocess(make_stub_extractor().preprocess)
+    extractor = make_stub_extractor()
+    extractor.preprocess = counter
+    out = tmp_path / "missing" / "x.parquet"
+    with pytest.raises(FeatureError, match="no registered checksum"):
+        _extract(extractor, tar, out, checksum_dir=empty)
+    assert counter.calls == 0
+    assert not out.exists()
+
+
+def test_repository_has_registered_checksums_for_the_production_datasets():
+    for name in PRODUCTION_DATASETS:
+        assert recorded_sha256(name) is not None, name
+
+
+# ---------- T10.4: a killed job resumes without duplicates ----------
+
+_CHILD = (
+    "import sys\n"
+    "from triage.scoring.features import extract, make_stub_extractor\n"
+    "extract(make_stub_extractor(crop_frac=float(sys.argv[3])), sys.argv[1], sys.argv[2], "
+    "dataset=sys.argv[4], checksum_dir=sys.argv[5], allow_test_datasets=True, batch_size=2, chunk_images=2)\n"
+)
+
+
+def _kill_partway(tar: Path, out: Path, crop_frac: float = 0.8, dataset: str = "synthetic_stem") -> None:
+    """Start extract in a child process and SIGKILL it once two parts are on disk."""
+    env = dict(os.environ, PYTHONPATH=str(SRC_DIR))
+    members = [("big/images.zip", _zip([(f"IMG_{i:05d}.png", _png(i, size=(96, 96))) for i in range(400)]))]
+    big = _tar(tar, members)
+    checksum_dir = _checksums(big)
+    parts = F.work_dir_for(out)
+    err_path = out.parent / "child.err"
+    err_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(err_path, "w") as err:
+        proc = subprocess.Popen(
+            [sys.executable, "-c", _CHILD, str(big), str(out), str(crop_frac), dataset, str(checksum_dir)],
+            env=env, stderr=err,
+        )
+    deadline = time.time() + 240
+    try:
+        while time.time() < deadline:
+            if len(list(parts.glob("part-*.parquet"))) >= 2:
+                break
+            if proc.poll() is not None:
+                raise AssertionError(
+                    f"child exited (code {proc.returncode}) before it could be killed. "
+                    f"child stderr tail: {err_path.read_text()[-1500:]}"
+                )
+            time.sleep(0.02)
+        else:
+            raise AssertionError("no parts appeared within the time limit")
+        assert proc.poll() is None, "child exited before the kill"
+        proc.kill()
+    finally:
+        proc.wait(timeout=60)
+    assert proc.returncode != 0
+
+
+def test_t10_4_killed_job_resumes_without_duplicates(tmp_path):
+    big = tmp_path / "big.tar"
+    out = tmp_path / "killed" / "big.parquet"
+    _kill_partway(big, out)
+    assert not out.exists(), "a killed run must not leave a final output"
+    resumed = _extract(make_stub_extractor(), big, out, batch_size=4, chunk_images=2)
+    ids, _, feats = _read_out(resumed)
+    assert len(ids) == len(set(ids)) == 400
+    ref = _extract(make_stub_extractor(), big, tmp_path / "ref" / "big.parquet", batch_size=4, chunk_images=2)
+    ref_ids, _, ref_feats = _read_out(ref)
+    assert ids == ref_ids
+    assert np.max(np.abs(feats - ref_feats)) <= 1e-5
+
+
+def test_t10_4_resume_refuses_changed_crop(tmp_path):
+    big = tmp_path / "big.tar"
+    out = tmp_path / "crop" / "big.parquet"
+    _kill_partway(big, out, crop_frac=0.8)
+    with pytest.raises(ResumeMismatch):
+        _extract(make_stub_extractor(crop_frac=0.5), big, out, chunk_images=2)
+
+
+def test_t10_4_resume_refuses_changed_tar(tmp_path):
+    big = tmp_path / "big.tar"
+    out = tmp_path / "tar" / "big.parquet"
+    _kill_partway(big, out)
+    _tar(big, [("big/images.zip", _zip([("IMG_00000.png", _png(999))]))])
+    with pytest.raises(ResumeMismatch):
+        _extract(make_stub_extractor(), big, out, chunk_images=2)
+
+
+def test_resume_refuses_changed_dataset(tmp_path):
+    big = tmp_path / "big.tar"
+    out = tmp_path / "ds" / "big.parquet"
+    _kill_partway(big, out, dataset="synthetic_stem")
+    with pytest.raises(ResumeMismatch, match="dataset"):
+        _extract(make_stub_extractor(), big, out, dataset="synthetic_basename", chunk_images=2)
+
+
+# ---------- T10.5: pipeline_hash changes with the crop and with every other component ----------
+
+def test_t10_5_changing_the_crop_changes_pipeline_hash():
+    spec = make_stub_extractor().spec
+    assert pipeline_hash(spec, 0.8) != pipeline_hash(spec, 0.7)
+    assert pipeline_hash(spec, 0.8) == pipeline_hash(spec, 0.8)
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"entrypoint": "other.entry"},
+        {"revision": "0" * 40},
+        {"checkpoint_sha256": "1" * 64},
+        {"input_size": 240},
+        {"resize": 300},
+        {"crop": 200},
+        {"interpolation": "bicubic"},
+        {"mean": (0.4, 0.5, 0.5)},
+        {"std": (0.2, 0.2, 0.2)},
+        {"feature": "something else"},
+        {"feature_dim": 9},
+    ],
+)
+def test_t10_5_each_component_changes_pipeline_hash(update):
+    spec = make_stub_extractor().spec
+    changed = spec.model_copy(update=update)
+    assert pipeline_hash(changed, 0.8) != pipeline_hash(spec, 0.8)
+
+
+def test_t10_5_hash_is_stable_across_key_order():
+    spec = make_stub_extractor().spec
+    data = spec.model_dump()
+    reordered = {k: data[k] for k in reversed(list(data))}
+    assert pipeline_hash(ModelSpec(**reordered), 0.8) == pipeline_hash(spec, 0.8)
+
+
+def test_hash_ignores_licence_and_source_text():
+    spec = make_stub_extractor().spec
+    changed = spec.model_copy(update={"licence": "x", "source": "y", "source_url": "z"})
+    assert pipeline_hash(changed, 0.8) == pipeline_hash(spec, 0.8)
+
+
+# ---------- configuration and decode rules ----------
+
+def test_config_lists_the_three_models_with_expected_widths():
+    models = load_models()
+    assert set(models) == {"dinov2_vitb14", "effnet_b3", "panderm_base"}
+    assert models["dinov2_vitb14"].feature_dim == 1536
+    assert models["effnet_b3"].feature_dim == 1536
+    assert models["panderm_base"].feature_dim == 768
+    assert models["panderm_base"].status == "needs_human"
+    assert models["panderm_base"].checkpoint_sha256 is None
+    assert models["effnet_b3"].input_size == 288
+    assert models["effnet_b3"].resize == 288 and models["effnet_b3"].crop == 288
+    assert models["panderm_base"].std == (0.228, 0.224, 0.225)
+
+
+def test_ready_model_without_a_checksum_is_rejected():
+    data = make_stub_extractor().spec.model_dump()
+    data["checkpoint_sha256"] = None
+    with pytest.raises(ValidationError):
+        ModelSpec(**data)
+
+
+def test_decode_applies_exif_orientation_and_rgb():
+    img = Image.new("RGB", (30, 10), (200, 10, 10))
+    exif = Image.Exif()
+    exif[0x0112] = 6  # rotate 90 degrees on display
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", exif=exif.tobytes())
+    out = decode_image(buf.getvalue())
+    assert out.mode == "RGB"
+    assert out.size == (10, 30)
+
+
+def test_decode_raises_on_corrupt_bytes():
+    with pytest.raises(OSError):
+        decode_image(b"corrupt")
+
+
+def test_checkpoint_hash_mismatch_raises(tmp_path):
+    path = tmp_path / "w.bin"
+    path.write_bytes(b"weights")
+    good = hashlib.sha256(b"weights").hexdigest()
+    F.verify_sha256(path, good)
+    with pytest.raises(F.ModelHashError):
+        F.verify_sha256(path, "0" * 64)
+
+
+def test_crop_is_applied_before_model_transform():
+    extractor = make_stub_extractor(crop_frac=0.8)
+    img = decode_image(_png(5, size=(50, 50)))
+    uncropped_transform = F.build_preprocess(extractor.spec, 1.0)
+    assert torch.allclose(extractor.preprocess(img), uncropped_transform(centre_crop(img, 0.8)))
+    assert not torch.allclose(extractor.preprocess(img), uncropped_transform(img))
+
+
+# ---------- PanDerm weight checks (needs the pinned checkout, not the checkpoint) ----------
+
+needs_source = pytest.mark.skipif(
+    not SOURCE_ROOT, reason="TRIAGE_SOURCE_ROOT is not set (the pinned PanDerm and DINOv2 checkouts)"
+)
+
+
+@needs_source
+def test_panderm_loader_accepts_full_state_and_reports_bad_keys():
+    model = F.build_panderm_base(SOURCE_ROOT)
+    state = model.state_dict()
+    F.load_panderm_weights(F.build_panderm_base(SOURCE_ROOT), dict(state))
+    missing = dict(state)
+    del missing["blocks.0.attn.qkv.weight"]
+    with pytest.raises(F.WeightMismatch, match="blocks.0.attn.qkv.weight"):
+        F.load_panderm_weights(F.build_panderm_base(SOURCE_ROOT), missing)
+    extra = dict(state)
+    extra["encoder.stray.weight"] = torch.zeros(1)
+    with pytest.raises(F.WeightMismatch, match="encoder.stray.weight"):
+        F.load_panderm_weights(F.build_panderm_base(SOURCE_ROOT), extra)
+
+
+@needs_source
+def test_panderm_head_is_the_only_allowed_missing_key():
+    state = F.build_panderm_base(SOURCE_ROOT).state_dict()
+    state = {k: v for k, v in state.items() if not k.startswith("head.")}
+    F.load_panderm_weights(F.build_panderm_base(SOURCE_ROOT), state)
+
+
+# ---------- guards: pins, error scope, all-failed runs, numerics (stub suite) ----------
+
+def test_checkout_pin_must_match(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    pinned = load_models()["dinov2_vitb14"].revision
+    (repo / ".git" / "HEAD").write_text(pinned + "\n", encoding="utf-8")
+    F.check_pin(repo, pinned)
+    (repo / ".git" / "HEAD").write_text("0" * 40 + "\n", encoding="utf-8")
+    with pytest.raises(FeatureError, match="pins"):
+        F.check_pin(repo, pinned)
+    (repo / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    with pytest.raises(FeatureError, match="pins"):
+        F.check_pin(repo, pinned)
+
+
+def test_checkout_without_git_metadata_is_refused(tmp_path):
+    with pytest.raises(FeatureError, match="not a git checkout"):
+        F.check_pin(tmp_path, load_models()["dinov2_vitb14"].revision)
+
+
+@pytest.fixture
+def restore_torch_numerics():
+    """Save and restore the global torch numerics flags so a test cannot leak them."""
+    saved = F._numerics()
+    yield
+    torch.backends.cudnn.allow_tf32 = saved["cudnn_allow_tf32"]
+    torch.backends.cuda.matmul.allow_tf32 = saved["cuda_matmul_allow_tf32"]
+    torch.backends.cudnn.benchmark = saved["cudnn_benchmark"]
+    torch.backends.cudnn.deterministic = saved["cudnn_deterministic"]
+
+
+def test_gpu_numerics_are_full_fp32_and_deterministic(restore_torch_numerics):
+    """Setting the GPU numerics needs no GPU. Warnings are errors, so a deprecated API fails here."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        F._set_numerics(torch.device("cuda"))
+    assert F._numerics() == {
+        "cudnn_allow_tf32": False,
+        "cuda_matmul_allow_tf32": False,
+        "cudnn_benchmark": False,
+        "cudnn_deterministic": True,
+    }
+
+
+def test_cpu_numerics_are_left_alone(restore_torch_numerics):
+    before = F._numerics()
+    F._set_numerics(torch.device("cpu"))
+    assert F._numerics() == before
+
+
+# ---------- REAL weights (marked real; run explicitly on the cluster) ----------
+
+real_env = pytest.mark.skipif(
+    not (WEIGHTS_ROOT and SOURCE_ROOT),
+    reason="needs TRIAGE_WEIGHTS_ROOT and TRIAGE_SOURCE_ROOT (fetched DINOv2 and timm weights)",
+)
+
+
+def _synthetic_batch(n: int = 2) -> list[Image.Image]:
+    return [decode_image(_png(100 + i, size=(300, 260))) for i in range(n)]
+
+
+@pytest.mark.real
+@real_env
+def test_real_dinov2_width_and_determinism():
+    ext = F.build_extractor("dinov2_vitb14", weights_root=WEIGHTS_ROOT, source_root=SOURCE_ROOT, device="cpu")
+    imgs = _synthetic_batch()
+    a = embed(ext, imgs)
+    b = embed(ext, imgs)
+    assert a.shape == (2, 1536)
+    assert np.max(np.abs(a - b)) <= 1e-5
+
+
+@pytest.mark.real
+@real_env
+def test_real_effnet_b3_width_determinism_and_timm_default_size():
+    """The record uses timm's default data config (no use_test_size), which is 288 for these weights."""
+    import timm
+
+    ext = F.build_extractor("effnet_b3", weights_root=WEIGHTS_ROOT, device="cpu")
+    imgs = _synthetic_batch()
+    a = embed(ext, imgs)
+    b = embed(ext, imgs)
+    assert a.shape == (2, 1536)
+    assert np.max(np.abs(a - b)) <= 1e-5
+    cfg = timm.data.resolve_data_config(
+        {}, model=timm.create_model("efficientnet_b3.ra2_in1k", pretrained=False)
+    )
+    assert cfg["input_size"] == (3, 288, 288) == (3, ext.spec.input_size, ext.spec.input_size)
+    assert cfg["interpolation"] == ext.spec.interpolation
+    assert tuple(cfg["mean"]) == ext.spec.mean
+    assert tuple(cfg["std"]) == ext.spec.std
+    # The weights' own config.json sets crop_pct 1.0 (pretrained_cfg). resize == crop == 288 implements that.
+    # The registry default crop_pct (0.875) for this model name is not used; the record states it.
+    weights_cfg = json.loads((Path(WEIGHTS_ROOT) / "hf" / "effnet_b3" / "config.json").read_text(encoding="utf-8"))
+    assert weights_cfg["pretrained_cfg"]["input_size"] == [3, 288, 288]
+    assert weights_cfg["pretrained_cfg"]["crop_pct"] == 1.0
+    assert ext.spec.resize == ext.spec.crop == 288
+
+
+@pytest.mark.real
+@real_env
+def test_real_effnet_b3_extract_writes_1536_columns(tmp_path):
+    """End to end with the real weights: a synthetic tar goes through extract and the Parquet has f0..f1535."""
+    ext = F.build_extractor("effnet_b3", weights_root=WEIGHTS_ROOT, device="cpu")
+    tar = _tar(tmp_path / "synthetic.tar", [("synthetic/images.zip", _zip([("SYN_0001.png", _png(1)), ("SYN_0002.png", _png(2))]))])
+    out = _extract(ext, tar, tmp_path / "out" / "syn.parquet", batch_size=2, chunk_images=2)
+    table = pq.read_table(out)
+    assert table.num_rows == 2
+    assert [c for c in table.column_names if c.startswith("f")] == [f"f{i}" for i in range(1536)]
+    assert set(table.column("pipeline_hash").to_pylist()) == {ext.pipeline_hash}
+
+
+# ---------- wiring: pins and checkpoint hashes are checked before any checkout code or weight is loaded ----------
+# Fake checkouts and fake weights live in tmp_path. No network and no real weights are used.
+
+@pytest.fixture
+def isolated_imports():
+    """Undo any module or sys.path change made by a test that imports a fake checkout."""
+    modules_before = set(sys.modules)
+    path_before = list(sys.path)
+    yield
+    for name in set(sys.modules) - modules_before:
+        if name == "dinov2" or name.startswith("dinov2.") or name.startswith("triage_panderm"):
+            del sys.modules[name]
+    sys.path[:] = path_before
+
+
+def _fake_checkout(root: Path, name: str, head: str, relpath: str, source: str) -> Path:
+    repo = root / name
+    (repo / ".git").mkdir(parents=True, exist_ok=True)
+    (repo / ".git" / "HEAD").write_text(head + "\n", encoding="utf-8")
+    target = repo / relpath
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(source, encoding="utf-8")
+    return repo
+
+
+def _fake_module(marker: Path, entry: str) -> str:
+    """Source of a fake checkout module: it records that it was imported, then defines the entry point."""
+    return (
+        "from pathlib import Path\n"
+        "import torch\n"
+        f"Path({str(marker)!r}).write_text('imported', encoding='utf-8')\n"
+        f"def {entry}(*args, **kwargs):\n"
+        "    return torch.nn.Identity()\n"
+    )
+
+
+def test_dinov2_pin_is_checked_before_checkout_code_is_imported(tmp_path, isolated_imports):
+    marker = tmp_path / "dino_imported.marker"
+    src = tmp_path / "src"
+    _fake_checkout(src, "dinov2", "0" * 40, "dinov2/hub/backbones.py", _fake_module(marker, "dinov2_vitb14"))
+    spec = load_models()["dinov2_vitb14"]
+    with pytest.raises(FeatureError, match="pins"):
+        F._build_dinov2(spec, tmp_path / "weights", src)
+    assert not marker.exists(), "checkout code was imported before the pin was checked"
+
+
+def test_dinov2_correct_pin_imports_then_checks_the_checkpoint(tmp_path, isolated_imports):
+    """With the right pin the import happens, and a wrong weights file is refused before loading."""
+    marker = tmp_path / "dino_imported.marker"
+    src = tmp_path / "src"
+    spec = load_models()["dinov2_vitb14"]
+    _fake_checkout(src, "dinov2", spec.revision, "dinov2/hub/backbones.py", _fake_module(marker, "dinov2_vitb14"))
+    weights = tmp_path / "weights" / "torch" / "dinov2_vitb14"
+    weights.mkdir(parents=True)
+    (weights / "dinov2_vitb14_pretrain.pth").write_bytes(b"changed weights")
+    with pytest.raises(F.ModelHashError):
+        F._build_dinov2(spec, tmp_path / "weights", src)
+    assert marker.exists()
+
+
+def test_dinov2_checkpoint_sha_is_checked_before_torch_load(tmp_path, isolated_imports, monkeypatch):
+    marker = tmp_path / "dino_imported.marker"
+    src = tmp_path / "src"
+    spec = load_models()["dinov2_vitb14"]
+    _fake_checkout(src, "dinov2", spec.revision, "dinov2/hub/backbones.py", _fake_module(marker, "dinov2_vitb14"))
+    weights = tmp_path / "weights" / "torch" / "dinov2_vitb14"
+    weights.mkdir(parents=True)
+    (weights / "dinov2_vitb14_pretrain.pth").write_bytes(b"changed weights")
+    loads: list[str] = []
+    monkeypatch.setattr(torch, "load", lambda *a, **k: loads.append("load") or {})
+    with pytest.raises(F.ModelHashError):
+        F._build_dinov2(spec, tmp_path / "weights", src)
+    assert loads == [], "torch.load ran on a checkpoint whose sha256 does not match"
+
+
+def test_panderm_pin_is_checked_before_checkout_code_is_imported(tmp_path, isolated_imports):
+    marker = tmp_path / "pd_imported.marker"
+    src = tmp_path / "src"
+    _fake_checkout(src, "PanDerm", "0" * 40, "classification/models/modeling_finetune.py",
+                   _fake_module(marker, "panderm_base_patch16_224"))
+    with pytest.raises(FeatureError, match="pins"):
+        F.build_panderm_base(src)
+    assert not marker.exists(), "PanDerm code was imported before the pin was checked"
+
+
+def test_panderm_correct_pin_imports_the_pinned_code(tmp_path, isolated_imports):
+    marker = tmp_path / "pd_imported.marker"
+    src = tmp_path / "src"
+    pinned = load_models()["panderm_base"].revision
+    _fake_checkout(src, "PanDerm", pinned, "classification/models/modeling_finetune.py",
+                   _fake_module(marker, "panderm_base_patch16_224"))
+    model = F.build_panderm_base(src)
+    assert isinstance(model, torch.nn.Module)
+    assert marker.exists()
+
+
+def test_panderm_checkpoint_sha_is_checked_before_build_or_load(tmp_path, isolated_imports, monkeypatch):
+    src = tmp_path / "src"
+    pinned = load_models()["panderm_base"].revision
+    _fake_checkout(src, "PanDerm", pinned, "classification/models/modeling_finetune.py",
+                   _fake_module(tmp_path / "pd.marker", "panderm_base_patch16_224"))
+    spec = load_models()["panderm_base"].model_copy(update={"checkpoint_sha256": "1" * 64})
+    checkpoint = tmp_path / "panderm.pth"
+    checkpoint.write_bytes(b"changed weights")
+    builds: list[str] = []
+    loads: list[str] = []
+    monkeypatch.setattr(F, "build_panderm_base", lambda root: builds.append("build") or torch.nn.Identity())
+    monkeypatch.setattr(torch, "load", lambda *a, **k: loads.append("load") or {})
+    with pytest.raises(F.ModelHashError):
+        F.load_panderm_base(checkpoint, src, spec)
+    assert builds == [] and loads == []
+
+
+# ---------- repair cycle 1 (review-10 cycle 0): H1, M1, M2, M2b, M3, M4, M5, L1, L3 ----------
+
+@pytest.fixture(autouse=True)
+def _parts_root(tmp_path, monkeypatch):
+    """Part files go to scratch in production. Tests send them to a temporary directory."""
+    monkeypatch.setenv("TRIAGE_PARTS_ROOT", str(tmp_path / "parts_root"))
+
+
+def _milk_tar(directory: Path) -> Path:
+    """MILK10k-shaped tar: a training archive (labelled) and a test archive (unlabelled, 958 in production)."""
+    train = _zip([("ISIC_0000100.jpg", _jpg(100)), ("ISIC_0000101.jpg", _jpg(101))])
+    test = _zip([("ISIC_0000200.jpg", _jpg(200)), ("ISIC_0000201.jpg", _jpg(201)), ("ISIC_0000202.jpg", _jpg(202))])
+    return _tar(directory / "milk.tar", [
+        ("milk10k/MILK10k_Training_Input.zip", train),
+        ("milk10k/MILK10k_Test_Input.zip", test),
+    ])
+
+
+# H1: the archive is recorded per row, the test archive is skipped by default and counted, counts close.
+
+def test_h1_unlabelled_milk_test_archive_is_skipped_by_default(tmp_path):
+    tar = _milk_tar(tmp_path)
+    out = _extract(make_stub_extractor(), tar, tmp_path / "m" / "x.parquet", dataset="milk10k")
+    ids, _, _ = _read_out(out)
+    assert set(ids) == {"ISIC_0000100", "ISIC_0000101"}
+    manifest = json.loads(out.with_name("x.manifest.json").read_text(encoding="utf-8"))
+    assert manifest["counts"]["unlabelled_archive"] == 3
+    assert manifest["counts"]["inputs"] == manifest["counts"]["rows"] + manifest["counts"]["failures"] + manifest["counts"]["unlabelled_archive"]
+
+
+def test_h1_include_unlabelled_processes_the_test_archive(tmp_path):
+    tar = _milk_tar(tmp_path)
+    out = _extract(make_stub_extractor(), tar, tmp_path / "m2" / "x.parquet", dataset="milk10k", include_unlabelled=True)
+    ids, _, _ = _read_out(out)
+    assert set(ids) == {"ISIC_0000100", "ISIC_0000101", "ISIC_0000200", "ISIC_0000201", "ISIC_0000202"}
+
+
+def test_h1_each_row_records_its_archive(tmp_path):
+    tar = _milk_tar(tmp_path)
+    out = _extract(make_stub_extractor(), tar, tmp_path / "m3" / "x.parquet", dataset="milk10k", include_unlabelled=True)
+    table = pq.read_table(out).to_pydict()
+    by_id = dict(zip(table["image_id"], table["archive"]))
+    assert by_id["ISIC_0000100"] == "MILK10k_Training_Input"
+    assert by_id["ISIC_0000200"] == "MILK10k_Test_Input"
+
+
+def test_h1_manifest_shows_expected_count_per_archive(tmp_path):
+    tar = _milk_tar(tmp_path)
+    out = _extract(make_stub_extractor(), tar, tmp_path / "m4" / "x.parquet", dataset="milk10k")
+    archives = json.loads(out.with_name("x.manifest.json").read_text(encoding="utf-8"))["archives"]
+    assert archives["MILK10k_Training_Input"]["expected_inputs"] == 10480
+    assert archives["MILK10k_Test_Input"]["expected_inputs"] == 958
+    assert archives["MILK10k_Test_Input"]["inputs"] == 3
+    assert archives["MILK10k_Test_Input"]["matches_expected"] is False  # the synthetic archive is not the real one
+
+
+def test_h1_extractor_does_not_read_labels_or_metadata_members(tmp_path):
+    """Metadata and label-like members are skipped as sidecars, never opened for their content."""
+    tar = _dataset_tar(tmp_path, extra=[("isic2019/ISIC_2019_Training_GroundTruth.csv", b"label,a\nMEL,1\n")])
+    out = _extract(make_stub_extractor(), tar, tmp_path / "h1" / "x.parquet", dataset="synthetic_stem")
+    manifest = json.loads(out.with_name("x.manifest.json").read_text(encoding="utf-8"))
+    assert "isic2019/ISIC_2019_Training_GroundTruth.csv" in manifest["skipped_sidecars"]
+
+
+# M1: part files go to the parts root, final outputs go to the output path.
+
+def test_m1_part_files_are_not_written_next_to_the_output(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    out_dir = tmp_path / "home_out"
+    out = _extract(make_stub_extractor(), tar, out_dir / "x.parquet", chunk_images=2)
+    assert not list(out_dir.glob(".*.parts"))
+    assert out.exists()
+
+
+# M2 (mutants A, C, G, J, L, M) and the decode rule.
+
+def test_m2_mutant_a_parquet_columns_follow_model_output_order(tmp_path):
+    tar = _tar(tmp_path / "ord.tar", [("a/images.zip", _zip([(f"ISIC_{i:07d}.jpg", _jpg(i)) for i in range(3)]))])
+    ext = make_stub_extractor()
+    out = _extract(ext, tar, tmp_path / "ord" / "x.parquet")
+    table = pq.read_table(out).to_pydict()
+    matrix = np.array([[table[f"f{j}"][r] for j in range(8)] for r in range(len(table["image_id"]))], dtype=np.float32)
+    decoded = [decode_image(_jpg(i)) for i in range(3)]
+    expected = {f"ISIC_{i:07d}": embed(ext, [decoded[i]])[0] for i in range(3)}
+    for row, image_id in enumerate(table["image_id"]):
+        assert np.max(np.abs(matrix[row] - expected[image_id])) <= 1e-5
+
+
+def test_m2_mutant_c_centre_crop_rounds_odd_sizes(tmp_path):
+    img = Image.new("RGB", (51, 37))
+    img.putpixel((5, 3), (9, 8, 7))  # the top-left corner of the centred window for 0.8
+    out = centre_crop(img, 0.8)
+    assert out.size == (41, 30)
+    assert out.getpixel((0, 0)) == (9, 8, 7)
+
+
+def test_m2_mutant_g_decode_rule_is_part_of_pipeline_hash(monkeypatch):
+    spec = make_stub_extractor().spec
+    before = pipeline_hash(spec, 0.8)
+    monkeypatch.setattr(F, "DECODE_RULE", "a different decode rule")
+    assert pipeline_hash(spec, 0.8) != before
+
+
+def test_m2_mutant_j_row_accounting_closes_with_failures_and_unlabelled(tmp_path):
+    tar = _milk_tar(tmp_path)
+    corrupt = _zip([("ISIC_0000300.jpg", b"not an image")])
+    tar2 = _tar(tmp_path / "mixed.tar", [("milk10k/MILK10k_Training_Input.zip", _zip([("ISIC_0000100.jpg", _jpg(100)), ("ISIC_0000300.jpg", b"not an image")])),
+                                        ("milk10k/MILK10k_Test_Input.zip", _zip([("ISIC_0000200.jpg", _jpg(200))]))])
+    out = _extract(make_stub_extractor(), tar2, tmp_path / "acc" / "x.parquet", dataset="milk10k")
+    manifest = json.loads(out.with_name("x.manifest.json").read_text(encoding="utf-8"))
+    c = manifest["counts"]
+    assert (c["inputs"], c["rows"], c["failures"], c["unlabelled_archive"]) == (3, 1, 1, 1)
+    assert c["inputs"] == c["rows"] + c["failures"] + c["unlabelled_archive"]
+
+
+def test_m2_mutant_l_grey_image_becomes_three_equal_channels():
+    out = decode_image(_png_of(Image.new("L", (4, 4), 77)))
+    assert out.mode == "RGB"
+    assert out.getpixel((2, 2)) == (77, 77, 77)
+
+
+def test_m2_mutant_m_resume_does_not_reprocess_finished_parts(tmp_path):
+    big = tmp_path / "big.tar"
+    out = tmp_path / "skip" / "big.parquet"
+    _kill_partway(big, out)
+    done = len(list(F.work_dir_for(out).glob("part-*.parquet")))
+    assert done >= 2
+    counter = _CountingPreprocess(make_stub_extractor().preprocess)
+    ext = make_stub_extractor()
+    ext.preprocess = counter
+    _extract(ext, big, out, batch_size=4, chunk_images=2)
+    assert counter.calls == 400 - 2 * done, "finished parts were decoded again"
+
+
+# M2b: decode rules. Each case gives a correct RGB image or a logged failure. 16-bit is never clipped.
+
+def _png_of(img: Image.Image) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_m2b_cmyk_jpeg_becomes_rgb():
+    buf = io.BytesIO()
+    Image.new("CMYK", (16, 16), (0, 0, 0, 0)).save(buf, format="JPEG")
+    out = decode_image(buf.getvalue())
+    assert out.mode == "RGB" and out.size == (16, 16)
+    assert min(lo for lo, _ in out.getextrema()) > 250
+
+
+def test_m2b_rgba_keeps_colour_and_drops_alpha():
+    out = decode_image(_png_of(Image.new("RGBA", (8, 8), (10, 20, 30, 0))))
+    assert out.mode == "RGB" and out.getpixel((0, 0)) == (10, 20, 30)
+
+
+def test_m2b_transparent_palette_png_decodes_to_rgb():
+    p = Image.new("P", (8, 8), 0)
+    p.putpalette([255, 0, 0] + [0, 0, 0] * 255)
+    buf = io.BytesIO()
+    p.save(buf, format="PNG", transparency=0)
+    out = decode_image(buf.getvalue())
+    assert out.mode == "RGB" and out.getpixel((0, 0)) == (255, 0, 0)
+
+
+def test_m2b_sixteen_bit_grey_is_scaled_not_clipped():
+    arr = np.array([[0, 1000, 32768, 65535]], dtype=np.uint16)
+    out = decode_image(_png_of(Image.fromarray(arr)))
+    px = [out.getpixel((x, 0)) for x in range(4)]
+    assert [p[0] for p in px] == [0, 4, 128, 255]
+    assert all(p[0] == p[1] == p[2] for p in px)
+
+
+def test_m2b_truncated_jpeg_is_a_logged_failure_not_a_partial_image():
+    jpg = _jpg(1)
+    with pytest.raises(OSError):
+        decode_image(jpg[: len(jpg) // 2])
+
+
+def test_m2b_broken_png_is_a_logged_failure():
+    with pytest.raises(OSError):
+        decode_image(b"\x89PNG\r\n\x1a\n" + b"garbage" * 10)
+
+
+# M4: lock file. A stale lock (dead process, or a job no longer in the queue) is taken over; a live one blocks.
+
+def _dead_pid() -> int:
+    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+    proc.wait()
+    return proc.pid
+
+
+def _lock_path(out: Path) -> Path:
+    return F.work_dir_for(out) / "run.lock"
+
+
+def test_m4_stale_lock_from_a_dead_process_is_taken_over(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    out = tmp_path / "lock_stale" / "x.parquet"
+    _lock_path(out).parent.mkdir(parents=True)
+    _lock_path(out).write_text(json.dumps({"job_id": "999", "host": socket.gethostname(), "pid": _dead_pid()}))
+    result = _extract(make_stub_extractor(), tar, out, chunk_images=2)
+    assert result.exists()
+    assert not _lock_path(out).exists(), "the lock is released when the run finishes"
+
+
+def test_m4_live_lock_blocks_the_run_and_says_what_to_do(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    out = tmp_path / "lock_live" / "x.parquet"
+    _lock_path(out).parent.mkdir(parents=True)
+    _lock_path(out).write_text(json.dumps({"job_id": "999", "host": socket.gethostname(), "pid": os.getpid()}))
+    with pytest.raises(FeatureError, match="holds") as info:
+        _extract(make_stub_extractor(), tar, out, chunk_images=2)
+    assert "delete" in str(info.value) and str(_lock_path(out)) in str(info.value)
+    assert not out.exists()
+
+
+def test_m4_lock_from_another_host_follows_the_slurm_queue(tmp_path, monkeypatch):
+    tar = _dataset_tar(tmp_path)
+    out = tmp_path / "lock_host" / "x.parquet"
+    _lock_path(out).parent.mkdir(parents=True)
+    _lock_path(out).write_text(json.dumps({"job_id": "4242", "host": "elsewhere-node", "pid": 1}))
+    monkeypatch.setattr(F, "_slurm_job_running", lambda job_id: True)
+    with pytest.raises(FeatureError, match="holds"):
+        _extract(make_stub_extractor(), tar, out, chunk_images=2)
+    monkeypatch.setattr(F, "_slurm_job_running", lambda job_id: False)
+    assert _extract(make_stub_extractor(), tar, out, chunk_images=2).exists()
+
+
+# M4 (own mutant, damaged part): a truncated part is detected and redone, and the output still matches.
+
+def test_damaged_part_is_redone_on_resume(tmp_path):
+    big = tmp_path / "big.tar"
+    out = tmp_path / "dmg" / "big.parquet"
+    _kill_partway(big, out)
+    parts = sorted(F.work_dir_for(out).glob("part-*.parquet"))
+    parts[0].write_bytes(parts[0].read_bytes()[:40])  # damaged: truncated parquet
+    resumed = _extract(make_stub_extractor(), big, out, batch_size=4, chunk_images=2)
+    ids, _, feats = _read_out(resumed)
+    assert len(ids) == len(set(ids)) == 400
+    ref = _extract(make_stub_extractor(), big, tmp_path / "ref2" / "big.parquet", batch_size=4, chunk_images=2)
+    ref_ids, _, ref_feats = _read_out(ref)
+    assert ids == ref_ids and np.max(np.abs(feats - ref_feats)) <= 1e-5
+
+
+# M3 / L1: full runtime record in the manifest; library versions stay out of the hash.
+
+def test_m3_manifest_records_the_full_runtime(tmp_path):
+    tar = _dataset_tar(tmp_path)
+    out = _extract(make_stub_extractor(), tar, tmp_path / "rt" / "x.parquet")
+    runtime = json.loads(out.with_name("x.manifest.json").read_text(encoding="utf-8"))["runtime"]
+    for key in ("python", "torch", "torchvision", "timm", "pillow", "numpy", "pyarrow", "cuda", "cudnn", "device", "gpu", "numerics"):
+        assert key in runtime, key
+    assert runtime["numerics"] == "cpu: not applicable"
+
+
+def test_m3_library_versions_are_not_in_pipeline_hash(monkeypatch):
+    spec = make_stub_extractor().spec
+    before = pipeline_hash(spec, 0.8)
+    monkeypatch.setattr(torch, "__version__", "9.9.9")
+    assert pipeline_hash(spec, 0.8) == before
+
+
+# M5: the optional features extra lists the packages, and never torch (the cluster provides it).
+
+def test_m5_features_extra_lists_packages_and_leaves_torch_to_the_cluster():
+    data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    extra = data["project"]["optional-dependencies"]["features"]
+    names = {re.split(r"[<>=!~\[ ;]", item)[0].lower() for item in extra}
+    assert {"timm", "pillow", "pyarrow"} <= names
+    assert "torch" not in names and "torchvision" not in names
+
+
+# Real weights: batch order (the stub makes T10.2 trivially true).
+
+@pytest.mark.real
+@real_env
+def test_real_batch_order_does_not_matter_for_both_models():
+    imgs = [decode_image(_png(300 + i, size=(300, 260))) for i in range(3)]
+    for model_id in ("dinov2_vitb14", "effnet_b3"):
+        ext = F.build_extractor(model_id, weights_root=WEIGHTS_ROOT, source_root=SOURCE_ROOT, device="cpu")
+        forward = embed(ext, imgs)
+        reverse = embed(ext, imgs[::-1])[::-1]
+        alone = np.vstack([embed(ext, [im]) for im in imgs])
+        assert np.max(np.abs(forward - reverse)) <= 1e-4, model_id
+        assert np.max(np.abs(forward - alone)) <= 1e-4, model_id
+
+
+# ---------- repair cycle 2 (review-10 cycle 2): F1, mutant A, F2, F3, F4, F5 ----------
+
+def _rewrite_part(path: Path, edit) -> None:
+    """Edit one finished part in place, keeping the Parquet schema (edit receives and returns a pa.Table)."""
+    table = edit(pq.read_table(path))
+    pq.write_table(table, path)
+
+
+def _set_column(table: pa.Table, name: str, values: list, pa_type) -> pa.Table:
+    return table.set_column(table.schema.get_field_index(name), name, pa.array(values, type=pa_type))
+
+
+def _resume_calls_after_kill(tar: Path, out: Path, edit_part0=None, edit_failures0=None):
+    """Kill a run after two parts, optionally damage part 0, resume, and count decoded images."""
+    _kill_partway(tar, out)
+    work = F.work_dir_for(out)
+    done = len(list(work.glob("part-*.parquet")))
+    if edit_part0 is not None:
+        _rewrite_part(work / "part-00000.parquet", edit_part0)
+    if edit_failures0 is not None:
+        fail0 = work / "part-00000.failures.jsonl"
+        fail0.write_text(edit_failures0(fail0.read_text(encoding="utf-8")), encoding="utf-8")
+    counter = _CountingPreprocess(make_stub_extractor().preprocess)
+    ext = make_stub_extractor()
+    ext.preprocess = counter
+    resumed = _extract(ext, tar, out, batch_size=4, chunk_images=2)
+    return resumed, counter.calls, done
+
+
+# F1: an injected chunk result with consistent lengths but a wrong ID set is caught by the finalise accounting check.
+
+def test_f1_id_mismatch_in_a_chunk_result_raises(tmp_path, monkeypatch):
+    real = F._process_chunk
+
+    def drop_last_row(*args, **kwargs):
+        ids, archives, feats, failures = real(*args, **kwargs)
+        if not ids:
+            return ids, archives, feats, failures
+        return ids[:-1], archives[:-1], feats[:-1], failures  # consistent lengths, one image missing
+
+    monkeypatch.setattr(F, "_process_chunk", drop_last_row)
+    tar = _dataset_tar(tmp_path)
+    with pytest.raises(FeatureError, match="accounting"):
+        _extract(make_stub_extractor(), tar, tmp_path / "f1" / "x.parquet", chunk_images=2)
+
+
+def test_f1_row_count_mismatch_in_a_chunk_result_raises(tmp_path, monkeypatch):
+    real = F._process_chunk
+
+    def short_features(*args, **kwargs):
+        ids, archives, feats, failures = real(*args, **kwargs)
+        return ids, archives, feats[:-1], failures  # ids longer than the feature matrix
+
+    monkeypatch.setattr(F, "_process_chunk", short_features)
+    tar = _dataset_tar(tmp_path)
+    with pytest.raises(FeatureError, match="row count"):
+        _extract(make_stub_extractor(), tar, tmp_path / "f1b" / "x.parquet", chunk_images=2)
+
+
+# Mutant A (real wrapper): DINOv2 concatenation is class token first, then the mean patch token.
+
+class _FakeDinov2Backbone(torch.nn.Module):
+    def __init__(self, cls: torch.Tensor, patches: torch.Tensor):
+        super().__init__()
+        self.cls = cls
+        self.patches = patches
+
+    def forward_features(self, x):
+        n = x.shape[0]
+        return {"x_norm_clstoken": self.cls.expand(n, -1), "x_norm_patchtokens": self.patches.expand(n, -1, -1)}
+
+
+def test_mutant_a_real_dinov2_wrapper_is_class_token_then_mean_patch():
+    cls = torch.tensor([[1.0, 2.0, 3.0, 4.0]])
+    patches = torch.arange(3 * 4, dtype=torch.float32).reshape(1, 3, 4) * 10.0
+    wrapper = F._Dinov2Feature(_FakeDinov2Backbone(cls, patches))
+    out = wrapper(torch.zeros(2, 3, 224, 224))
+    assert out.shape == (2, 8)
+    assert torch.equal(out[:, :4], cls.expand(2, -1)), "class token must come first"
+    assert torch.allclose(out[:, 4:], patches.mean(dim=1).expand(2, -1)), "mean patch token must follow"
+
+
+# F2: non-finite feature values are rejected by the part check (the chunk is redone) and at finalise.
+
+def test_f2_part_with_nan_features_is_redone_on_resume(tmp_path):
+    big = tmp_path / "big.tar"
+    out = tmp_path / "nan" / "big.parquet"
+
+    def nan_first_feature(table):
+        return _set_column(table, "f0", [float("nan")] * table.num_rows, pa.float32())
+
+    resumed, calls, done = _resume_calls_after_kill(big, out, edit_part0=nan_first_feature)
+    ids, _, feats = _read_out(resumed)
+    assert np.isfinite(feats).all()
+    assert calls == 400 - 2 * (done - 1), "the damaged chunk must be redone and only it"
+
+
+def test_f2_finalise_rejects_non_finite_values(tmp_path, monkeypatch):
+    big = tmp_path / "big2.tar"
+    out = tmp_path / "nan2" / "big.parquet"
+    _kill_partway(big, out)
+    work = F.work_dir_for(out)
+    _rewrite_part(work / "part-00000.parquet",
+                  lambda t: _set_column(t, "f0", [float("inf")] * t.num_rows, pa.float32()))
+    monkeypatch.setattr(F, "_part_is_valid", lambda *a, **k: True)  # the part check is bypassed on purpose
+    with pytest.raises(FeatureError, match="non-finite"):
+        _extract(make_stub_extractor(), big, out, batch_size=4, chunk_images=2)
+    assert not out.exists()
+
+
+# F3: a readable part whose ID set, failure count or hash is wrong is redone. Each case is a separate test.
+
+def test_f3_wrong_id_set_is_redone(tmp_path):
+    big = tmp_path / "big3.tar"
+    out = tmp_path / "f3ids" / "big.parquet"
+
+    def wrong_ids(table):
+        ids = table.column("image_id").to_pylist()
+        ids[0] = "IMG_99999.png"  # readable, right shape, but not this chunk's image
+        return _set_column(table, "image_id", ids, pa.string())
+
+    resumed, calls, done = _resume_calls_after_kill(big, out, edit_part0=wrong_ids)
+    ids, _, _ = _read_out(resumed)
+    assert "IMG_99999" not in ids and len(ids) == len(set(ids)) == 400
+    assert calls == 400 - 2 * (done - 1)
+
+
+def test_f3_wrong_failure_count_is_redone(tmp_path):
+    big = tmp_path / "big4.tar"
+    out = tmp_path / "f3fail" / "big.parquet"
+
+    def extra_failure(text):
+        return text + json.dumps({"image_id": "IMG_99998", "member": "x", "container": "big/images.zip",
+                                  "archive": "images", "error": "OSError", "message": "fake"}) + "\n"
+
+    resumed, calls, done = _resume_calls_after_kill(big, out, edit_failures0=extra_failure)
+    ids, _, _ = _read_out(resumed)
+    assert len(ids) == len(set(ids)) == 400
+    assert calls == 400 - 2 * (done - 1)
+
+
+def test_f3_wrong_hash_is_redone(tmp_path):
+    big = tmp_path / "big5.tar"
+    out = tmp_path / "f3hash" / "big.parquet"
+
+    def wrong_hash(table):
+        return _set_column(table, "pipeline_hash", ["0" * 64] * table.num_rows, pa.string())
+
+    resumed, calls, done = _resume_calls_after_kill(big, out, edit_part0=wrong_hash)
+    _, hashes, _ = _read_out(resumed)
+    assert set(hashes) == {make_stub_extractor().pipeline_hash}
+    assert calls == 400 - 2 * (done - 1)
+
+
+# F4: the lock is created with O_CREAT|O_EXCL; takeover only on proof of death; another host with job "none" is live.
+
+def test_f4_lock_is_created_exclusively(tmp_path, monkeypatch):
+    tar = _dataset_tar(tmp_path)
+    out = tmp_path / "excl" / "x.parquet"
+    flags_seen: list[int] = []
+    real_open = os.open
+
+    def recording_open(path, flags, *args, **kwargs):
+        if str(path).endswith(F.LOCK_NAME):
+            flags_seen.append(flags)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", recording_open)
+    _extract(make_stub_extractor(), tar, out, chunk_images=2)
+    assert flags_seen and all(f & os.O_EXCL and f & os.O_CREAT for f in flags_seen)
+
+
+def test_f4_other_host_with_job_none_counts_as_live(tmp_path, monkeypatch):
+    tar = _dataset_tar(tmp_path)
+    out = tmp_path / "none_host" / "x.parquet"
+    _lock_path(out).parent.mkdir(parents=True)
+    _lock_path(out).write_text(json.dumps({"job_id": "none", "host": "elsewhere-node", "pid": 1}))
+    monkeypatch.setattr(F, "_slurm_job_running", lambda job_id: False)
+    with pytest.raises(FeatureError, match="holds"):
+        _extract(make_stub_extractor(), tar, out, chunk_images=2)
+
+
+def test_f4_other_host_with_gone_real_job_is_taken_over(tmp_path, monkeypatch):
+    tar = _dataset_tar(tmp_path)
+    out = tmp_path / "gone" / "x.parquet"
+    _lock_path(out).parent.mkdir(parents=True)
+    _lock_path(out).write_text(json.dumps({"job_id": "4343", "host": "elsewhere-node", "pid": 1}))
+    monkeypatch.setattr(F, "_slurm_job_running", lambda job_id: False)
+    assert _extract(make_stub_extractor(), tar, out, chunk_images=2).exists()
+
+
+# F5: safetensors is declared in the features extra (it is imported by the EfficientNet loader).
+
+def test_f5_features_extra_declares_safetensors():
+    data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    names = {re.split(r"[<>=!~\[ ;]", item)[0].lower() for item in data["project"]["optional-dependencies"]["features"]}
+    assert "safetensors" in names

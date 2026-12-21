@@ -177,3 +177,19 @@ cd "$HOME/skin-triage-run/data"
 cp registry/checksums/raw_archives.sha256 raw_archives.sha256   # from the repo
 sbatch slurm/verify_raw.sh
 ```
+
+## Model weights (Task 10)
+
+Fetched on the Plaksha login node with curl and git clone (decision 2026-12-20-03). Weights live under
+`/scratch/$USER/triage/cache/` (the torch and hf caches, plus `checkouts/`), never in git. Each sha256 was computed in the same login-node step.
+Records: `configs/models.yaml`. Fetch date: 20 December 2026.
+
+| Model | Status | Source and pin | File and URL | Bytes | sha256 | Licence |
+|---|---|---|---|---|---|---|
+| DINOv2 ViT-B/14 | have | facebookresearch/dinov2 commit `7764ea0f912e53c92e82eb78a2a1631e92725fc8` | `torch/dinov2_vitb14/dinov2_vitb14_pretrain.pth`, https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_pretrain.pth | 346,378,731 | `0b8b82f85de91b424aded121c7e1dcc2b7bc6d0adeea651bf73a13307fad8c73` | Apache 2.0 for code and weights (dinov2 README.md line 660, MODEL_CARD.md line 32) |
+| EfficientNet-B3 (timm, ImageNet) | have | Hugging Face `timm/efficientnet_b3.ra2_in1k` revision `0366a75518620e0f2077789202073759f2d61393` | `hf/effnet_b3/model.safetensors`, https://huggingface.co/timm/efficientnet_b3.ra2_in1k/resolve/0366a75518620e0f2077789202073759f2d61393/model.safetensors | 49,335,454 | `279d2a53898aa89dab43fd6bd7df9f706aea4cb9cf916223988bbcb8e5850469` | Apache 2.0 (model card metadata) |
+| EfficientNet-B3 config | have | same revision | `hf/effnet_b3/config.json` | 639 | `d3413ca359c4c5283bbabbba46ef66a265a14031b0b86132de9aa59f84b8d363` | Apache 2.0 |
+| PanDerm-Base | needs_human | SiyuanYan1/PanDerm commit `fd7a80748ba7fc3e203fed88f909f4689d0d6f24` (code only, cloned under `/scratch/$USER/triage/cache/checkouts/PanDerm`) | checkpoint not fetched. Human download from the Google Drive link in the PanDerm README; expected name `panderm_bb_data6_checkpoint-499.pth` | none | none yet (recorded when the human places the file) | CC-BY-NC-ND 4.0, academic research only (plan 2.5). Place the file under `/scratch/$USER/triage/cache/panderm/` |
+
+The DINOv2 and PanDerm repositories are cloned under `/scratch/$USER/triage/cache/checkouts/` at the pins above. Their code is
+loaded from those checkouts and is not copied into this repository (PanDerm is CC-BY-NC-ND).
