@@ -62,3 +62,25 @@
   - Mutants 23368: the reviewer's A, C, G, J, L and M, plus stale-lock and damaged-part, all killed.
 - **768 tests, up from 369:** main now carries the figure toolkit (683 tests at fe0a558), and Task 10 adds about 85.
 - **Not run by the implementer this cycle:** the `features.sh` checks. The cluster tools timed out.
+
+## Cycle 2 review (b0c263f): CHANGES_REQUIRED
+- **Reviewer:** code-reviewer (Haiku, independent, same as cycle 0). Logs under `~/skin-triage-run/review10/logs/`.
+- **Jobs:**
+  - 23370: fresh clone, make test 768 passed, 14 deselected, 129 files clean; `-m real` 9 passed (the record above says 4 for `tests/scoring`; the other 5 are the existing data tests, as in cycle 0). COMPLETED 0:0.
+  - 23371: 19 mutants and decode/lock probes, baseline 85 passed. COMPLETED 0:0.
+  - 23372: `features.sh` checks on synthetic tars. Clean bench 0; dirty tree refused (2); wrong checksum refused (1); default extract skips the 3 MILK10k test images; `INCLUDE_UNLABELLED=1` includes them. COMPLETED 0:0.
+  - 23373: cleanup.
+- **Met:** H1, M1, M2b, M3, M5, L1, L3. All decode probes give RGB or a logged failure; 16-bit is scaled, not clipped.
+- **Mutants:** 14 of 19 killed. Survivors: A (DINOv2 concatenation order), J (row accounting check disabled), P4 (part consistency check always true), and I (masked by a second guard, as ruled in cycle 0).
+- **Conflict with the implementer's record:** job 23368 says A and J were killed. The reviewer shows the A tests use only the stub projection, so the real wrapper (features.py:171-173) never runs, and no J test injects a mismatch. The reviewer's mutants hit the production code, so their result stands.
+
+**Orchestrator rulings (second failed repair: arbitrated here, per protocol)**
+- **Required:**
+  - **F1:** a test injects a row-count or ID mismatch into a chunk result and expects `FeatureError` (kills J).
+  - **Mutant A:** a test runs the real DINOv2 wrapper concatenation on a tiny fake backbone and checks the class token comes first, then the mean patch token (kills A without downloading weights).
+  - **F2:** non-finite feature values are rejected in the part check and again at finalise; the chunk is redone; a test proves it.
+  - **F3:** tests for a readable part with a wrong ID set, a wrong failure count and a wrong hash, each redone (kills P4).
+  - **F4:** create the lock with `O_CREAT|O_EXCL`; take over only on proof of death; a lock from another host with job_id `none` counts as live. Small, and it protects real output.
+  - **F5:** declare `safetensors` in the `features` extra.
+- **Optional in this cycle:** F6 (warn on any MILK10k archive whose name contains "Test" and is not the registered one), F7 (refuse untracked files under `src/`).
+- No other changes. The numeric comparison from 23338 stands; the wrapper code must not change except as F-items require.
