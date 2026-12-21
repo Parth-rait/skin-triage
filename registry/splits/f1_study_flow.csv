@@ -1,0 +1,29 @@
+dataset,step,images,lesions,clusters
+isic2019,rows hashed (all images in the archive),25331,13931,13920
+isic2019,excluded: atypical melanocytic neoplasm (plan 3.3 [my call]: excluded),1,1,1
+isic2019,excluded: collision lesion (plan 3.3 [my call]: excluded): Collision - Only benign proliferations,2,2,2
+isic2019,excluded: contradictory_duplicate,4,2,1
+isic2019,usable: all (cancers and non-cancers),24457,13602,13592
+isic2019,usable: train only (actinic keratosis),867,324,324
+isic2019,"unlabelled, no split (test images without labels)",0,0,0
+isic2019,source split: train,17570,9750,9741
+isic2019,source split: calib,3943,2087,2087
+isic2019,source split: test,3811,2089,2088
+milk10k,rows hashed (all images in the archive),11438,5240,6193
+milk10k,excluded: collision lesion (plan 3.3 [my call]: excluded): Collision - At least one malignant proliferation,18,9,9
+milk10k,excluded: collision lesion (plan 3.3 [my call]: excluded): Collision - Only benign proliferations,14,7,7
+milk10k,excluded: melanoma metastasis (plan 3.3 [my call]: excluded),28,14,14
+milk10k,usable: all (cancers and non-cancers),10174,5087,5082
+milk10k,usable: train only (actinic keratosis),246,123,123
+milk10k,"unlabelled, no split (test images without labels)",958,0,958
+milk10k,target draw 0: pool,4330,2165,2164
+milk10k,target draw 0: test,4372,2186,2182
+milk10k,unsplit: group shares a duplicate cluster with ISIC 2019,1718,859,859
+padufes20,rows hashed (all images in the archive),2298,1891,1878
+padufes20,excluded: contradictory_duplicate,26,20,10
+padufes20,usable: all (cancers and non-cancers),1548,1237,1234
+padufes20,usable: train only (actinic keratosis),724,641,640
+padufes20,"unlabelled, no split (test images without labels)",0,0,0
+padufes20,target draw 0: pool,1115,928,925
+padufes20,target draw 0: test,1157,950,948
+padufes20,unsplit: group shares a duplicate cluster with ISIC 2019,0,0,0
