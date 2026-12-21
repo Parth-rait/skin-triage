@@ -65,3 +65,8 @@ Both go back to the implementer together with the audit findings, as one repair 
   - **Final fresh clone 23369, COMPLETED 0:0:** make test 748 passed, 135 tracked files clean; make test-real 9 passed; split sha256 OK.
 - **`cluster_id` added:** every row keeps its group and split, checked row by row for the source split and both draw-0 files. The file hashes change only because a column was added.
 - **MIDAS:** the implementer rightly did not make it test-only. Only DDI is test-only (plan 6.1). The orchestrator's brief was loosely worded; MIDAS stays a target dataset.
+
+## Re-audit of ab085b1, first attempt: INCOMPLETE (no verdict)
+- The auditor read the new code and uploaded both trees, but submitted no jobs before stopping. Code reading found no new defect: `cluster_id` is a split column (splits.py:57), the exact-name dataset guard is called at every entry (splits.py:85, 240, 257, 311), and `SEED_ROOT` is at splits.py:47.
+- Not yet verified by any run: row-by-row membership (old vs new), mutants m7 and m8, the F5 probes, the fresh clone and an independent checker.
+- Sent back to the same auditor with four parallel CPU jobs to run. No verdict is recorded until they are done.
