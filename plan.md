@@ -47,8 +47,9 @@ Update this table when a phase closes. It is the only place progress is recorded
 | 5. Delivery | 21–24 | Phase 4 | Not started |
 | 6. Diffusion (optional) | 25 | Phase 4 frozen, D4 | Not started |
 | 7. Research agents (optional) | 26–28 | Phase 4 frozen, D5 | Not started |
+| 8. Pilot readiness | 29–35 | Phase 5, D11 | Not started |
 
-Phases 0–5 deliver the whole brief. Phases 6 and 7 are extras.
+Phases 0–5 deliver the whole brief. Phases 6 and 7 are extras. Phase 8 is the end point: software ready for a clinical pilot (decision 2026-12-21-13).
 
 ---
 
@@ -94,7 +95,7 @@ Every one of these is publishable if the test was registered first.
 
 ## 1.5 Not doing
 
-- No clinical use, and no claim about Indian patients: there is no biopsy-proven Indian cancer set.
+- No clinical use, and no claim about Indian patients: there is no biopsy-proven Indian cancer set. Phase 8 makes the software ready for a pilot after the paper; it does not run one and the paper claims nothing clinical.
 - No Mamba, Jamba, model fusion, clinic simulator, generated cancer images or Lingshu in this paper.
 - No AI agent may change a label, split, threshold or registered result.
 
@@ -1144,6 +1145,84 @@ A person approves at most 10 patterns before the second half is opened. Each get
 
 ---
 
+## Phase 8. Pilot readiness (after Phase 5, needs D11)
+
+The end point of the plan: the app from Phase 5, rebuilt so that it could enter a supervised clinical pilot. Decision 2026-12-21-13. Nothing here changes the study or the paper. Agents build the software and draft the documents; people sign, test with clinicians and submit (see the decision record). Every task works on a copy of the released `v1.0`; the study results stay frozen.
+
+### Task 29: Locked releases and change control (IEC 62304)
+
+**Files:** `src/triage/release/{bundle,verify}.py`, `docs/device/{requirements,architecture,traceability}.md`, `tests/release/test_bundle.py`
+
+- One release bundle: code commit, model weights hash, head, threshold artifact, gate cut-offs, `pipeline_hash`, runtime versions. Signed with a key the person holds, not the agent.
+- The app refuses to start, or answers `ABSTAIN`, when any part of the bundle differs from its manifest.
+- Requirements with IDs; each maps to the tests that verify it. Any change makes a new version and reruns the full verification.
+- Software safety class proposed as C (a wrong `MONITOR` can lead to a missed cancer); a person confirms.
+
+**Tests:** **T29.1** a changed byte in any bundle file gives `ABSTAIN`. **T29.2** every requirement ID has at least one passing test, and every test names a requirement. **T29.3** a bundle cannot be built from a dirty tree.
+**Review (R29):** `code-reviewer`, then a person signs the requirements.
+
+### Task 30: Risk file (ISO 14971)
+
+**Files:** `docs/device/risk/{hazards,controls}.md`, `tests/release/test_risk_trace.py`
+
+- Hazards, at least: a missed cancer from a confident `MONITOR`; a camera or population the promise was not set on; a poor photo; a skin-tone group below n_min; a software fault; a changed artifact; a user misreading `MONITOR` as "no cancer".
+- Each hazard: cause, severity, control, the test or study result that shows the control works, and the risk left over.
+
+**Tests:** **T30.1** every control names an existing test or `registry/results` file.
+**Review (R30):** `safety-reviewer`, then a clinician and the supervisor sign.
+
+### Task 31: Usability (IEC 62366)
+
+**Files:** `docs/device/usability/{use_spec,ui_risks,formative_plan}.md`
+
+- Who uses it, where, on what phone; every screen state and how it could be misread.
+- A formative test plan for 5–8 clinicians. **People run the sessions**; agents only write the plan and summarise notes the person provides.
+
+**Done when:** the plan is approved and the first sessions are written up.
+**Review (R31):** supervisor and a clinician.
+
+### Task 32: Fail-safe by fault injection
+
+**Files:** `tests/release/test_fault_injection.py`
+
+- Inject a fault at every step (upload, decode, gate, model, head, threshold lookup, audit write, disk full, timeout). Each must end in `RETAKE`, `REFER` or `ABSTAIN`, never `MONITOR`. Extends T21.6 to the whole chain.
+
+**Tests:** **T32.1** no injected fault returns `MONITOR`. **T32.2** each fault writes an audit row.
+**Review (R32):** `safety-reviewer`.
+
+### Task 33: Drift monitor and stop rule
+
+**Files:** `src/triage/monitor/{drift,stop}.py`, `tests/monitor/test_drift.py`
+
+- Track the referral rate, the gate failure rate, and confirmed misses as biopsy results arrive. Compare confirmed misses with the promise using the same Clopper–Pearson bound.
+- Stop rule: when the upper bound on the miss rate passes β with the registered confidence, the app switches to `REFER` for everyone and alerts a named person.
+- Tested on replayed streams built from the study's own data: ISIC test (no drift) and ISIC then MILK10k clinical photos (drift).
+
+**Tests:** **T33.1** the drift stream triggers the stop; the no-drift stream does not, at the planned rate. **T33.2** after a stop, every answer is `REFER` until a person resets it with a new bundle.
+**Review (R33):** `stats-reviewer` and `safety-reviewer`.
+
+### Task 34: Data protection (India's DPDP Act)
+
+**Files:** `src/triage/app/{consent,storage}.py`, `docs/device/privacy.md`, `tests/app/test_privacy.py`
+
+- Consent recorded before any upload is kept. No image stored by default (as T21.5). If storing is switched on: encryption at rest and in transit, an access log, a retention period and deletion on request.
+- Breach procedure and data-flow map in `privacy.md`. **A lawyer reviews it**; agents do not give legal sign-off.
+
+**Tests:** **T34.1** no consent, no stored image. **T34.2** a stored image is unreadable without the key. **T34.3** every read writes an access-log row.
+**Review (R34):** `safety-reviewer`, then legal review by a person.
+
+### Task 35: Quality system starter (ISO 13485)
+
+**Files:** `docs/device/qms/{document_control,capa,suppliers,training}.md`
+
+- Document control, a corrective-action log, a supplier list (cluster, weights, datasets with their licences), and training records. Habits first; certification is a later human step.
+- The supplier list must show the licence problem in D11: ISIC and MILK10k are non-commercial, PanDerm is barred from the app.
+
+**Done when:** the supervisor agrees the starter set is enough for a pilot application.
+**Review (R35):** supervisor.
+
+---
+
 # 10. Everything in the brief, mapped
 
 | Brief | Task | Key tests | Review | Output |
@@ -1227,6 +1306,8 @@ Cut in this order: Phase 7, Phase 6, Task 13's extra seeds, F13, the MIDAS repli
 | D8 | Who are the two reviewers, and is there a dermatologist? | You | Task 1 | – |
 | D9 | Is there a route to a small biopsy-proven Indian set? The brief raises it for discussion | Supervisor | `study-v1` | Ask a hospital partner early; ethics approval is slow. Not needed for this paper |
 | D10 | Is the scope right for the semester, and is UNSURE the right target? The brief asks both | Supervisor | Task 1 | Yes to both, if Phases 6 and 7 stay optional |
+| D11 | Phase 8 (pilot readiness) after the paper; and how to handle the non-commercial licences of ISIC, MILK10k and PanDerm for a pilot | Supervisor | Phase 5 | Yes, after the paper; non-commercial hospital pilot only, unless licence holders agree otherwise |
+| D12 | Add a sensor-noise measure to the Task 11 gate and a graded-noise stress test (ideas.md, 2026-12-21)? Must be decided before registration | Supervisor | Task 15 | Yes: it is plain maths, uses no generated images, and answers "where does the model fail" |
 
 ---
 
