@@ -141,3 +141,17 @@
   - DINOv2 ViT-B/14: 257 / 274 / 271 / 274 images/s at batch 16 / 32 / 64 / 128; torch peak memory 0.53 / 0.68 / 0.97 / 1.57 GB. nvidia-smi peak 3,124 MiB. Throughput is flat from batch 32: the GPU is not the limit.
   - EfficientNet-B3: **refused**, exit 2, "RUN_DIR has untracked files under src/".
 - **Defect:** the DINOv2 run wrote `__pycache__` under `src/`, and the N4 check (no `--exclude-standard`) counts it, so any second run or resume in the same checkout is refused. None of the reviews ran two models or a resume in one checkout. Sent to the implementer as a narrow fix (branch `task-10-fix-pycache`): set `PYTHONDONTWRITEBYTECODE=1` and exclude only `__pycache__` from the `src/` check. Real extraction waits for this fix and the EfficientNet benchmark.
+
+## Pycache fix (f5b9d67): reviewed by the orchestrator, merged f423553
+- Diff: `slurm/features.sh` only. `PYTHONDONTWRITEBYTECODE=1`; the `src/` check ignores only `src/**/__pycache__/**`. Any other untracked or gitignored file under `src/` is still refused.
+- Implementer job 23415 (CPU, COMPLETED 0:0): pycache present then second run, exit 0 both; gitignored `.pth`, untracked `.py` and loose `.pyc` under `src/` all exit 2; mutant (exclude removed) killed; make test 848 passed, 18 deselected, 142 files; `-m real tests/scoring` 4 passed.
+- **Independent check: the failing scenario reproduced on the GPU.** Job 23416 (GPU, COMPLETED 0:0, 0:39), clean clone of f423553: DINOv2, then EfficientNet-B3, then DINOv2 again in one checkout, all exit 0; no untracked file under `src/` afterwards.
+  - DINOv2: 260 / 277 / 271 / 271 images/s at batch 16 / 32 / 64 / 128; peak 0.53–1.57 GB.
+  - EfficientNet-B3: 260 / 357 / 344 / 344 images/s; peak 0.53–3.91 GB.
+- A shell-only, 3-line fix reviewed against the exact failure that found it; no separate agent review was run. Recorded openly here.
+
+## Real feature extraction started (decision 10 conditions met: Task 9 agent-approved, T3.1–T3.4 passed)
+- Run checkout `/scratch/$USER/triage/run/extract-f423553` (clean clone of f423553). Outputs under `~/skin-triage-run/features/<dataset>/<model>.parquet` with a manifest and failures file each. One GPU job at a time, chained with `afterany`.
+- 23417 milk10k / DINOv2: COMPLETED 0:0, 1:07. Inputs 11,438; rows 10,480; failures 0; unlabelled test archive skipped 958. tar sha256 matches the registry; pipeline_hash `d6be0395…7de228`.
+- Queued: 23418 milk10k / EfficientNet-B3, 23419 padufes20 / DINOv2, 23421 padufes20 / EfficientNet-B3, 23422 isic2019 / DINOv2, 23423 isic2019 / EfficientNet-B3.
+- PanDerm waits for Parth's approval of the weights download (Task 1.4).
