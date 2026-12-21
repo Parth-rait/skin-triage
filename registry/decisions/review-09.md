@@ -70,3 +70,13 @@ Both go back to the implementer together with the audit findings, as one repair 
 - The auditor read the new code and uploaded both trees, but submitted no jobs before stopping. Code reading found no new defect: `cluster_id` is a split column (splits.py:57), the exact-name dataset guard is called at every entry (splits.py:85, 240, 257, 311), and `SEED_ROOT` is at splits.py:47.
 - Not yet verified by any run: row-by-row membership (old vs new), mutants m7 and m8, the F5 probes, the fresh clone and an independent checker.
 - Sent back to the same auditor with four parallel CPU jobs to run. No verdict is recorded until they are done.
+
+## Re-audit of ab085b1: APPROVED (agent review)
+- **Auditor:** leakage-auditor (Haiku, independent). Logs in `~/skin-triage-run/review9/`. All four jobs COMPLETED 0:0 (checked by the orchestrator with sacct and the log summary lines).
+  - 23389, fresh clone: make test 748 passed, 14 deselected; test-real 9 passed; 135 tracked files clean; all 7 split sha256 OK.
+  - 23390, membership: ISIC source (25,324 rows) and target draws 0, 1, 57, 199 (10,974 rows each) identical between 4aee794 and ab085b1 on dataset, image_id, group and split. `MEMBERSHIP_IDENTICAL True`. The only change is the new `cluster_id` column.
+  - 23391, mutants: m7 (seed changed) is now caught by `test_f3_real_rebuild_of_source_and_target_draw0_matches_committed_sha256` (1 failed, 8 passed in the real-marked set). m8 is equivalent (the group check fires first), as already documented. F5 probes: 'DDI', 'ddi ', 'Milk10k' and '' raise; 'midas' in the pool is accepted.
+  - 23392, independent checker on the committed files: 0 crossings of lesion, group, cluster or PAD patient between splits; 0 target rows share a group or cluster with ISIC; PAD `cluster_id` and `group` are distinct (O1). Of the auditor's own 118 verified pairs present in the splits, 1 crosses splits: ISIC_0062849/ISIC_0063077, the look-alike pair ruled in the arbitration.
+- **Not checked:** the F1 texture evidence (accepted from 23352), T9.6 (Mac vs cluster hashes), the full counts.md text for F6/F1 (grepped only), membership for draws other than 0, 1, 57, 199 (covered by the target_draws sha256).
+- **Merged** into main as b2022ed. Post-merge regression 23395 (cn02, COMPLETED 0:0, 3:08): make test 748 passed, 14 deselected, 135 tracked files clean; test-slow 5 passed; test-real 9 passed; all 7 split sha256 OK. Log `~/skin-triage-run/main/logs/post-merge9-23395.out`.
+- **Still needed for DONE:** the human data reviewer (D8) signs R9, and the supervisor confirms provisional decisions 08 and 09.

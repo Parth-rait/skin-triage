@@ -48,3 +48,8 @@ Each entry is a breach of the project's operating rules that an agent disclosed 
 ## 2026-12-21: Task 10 implementer ran `python3 -c 1` on the Mac
 - **What happened:** a syntax check that did no work. This is the third time for this agent.
 - **Impact:** none on any result.
+
+## 2026-12-21: orchestrator called `hpc_srun` with the default `rtx24` preset
+- **What:** to read a log, the orchestrator called `hpc_srun` without a preset, so the tool's default `rtx24` was used. CLAUDE.md forbids that preset.
+- **Effect:** none. Slurm refused the allocation ("Requested node configuration is not available"); nothing ran. Reading a log needs no Slurm job at all; `hpc_read_file` is the right tool.
+- **Fix:** never call `hpc_srun` without an explicit CPU or GPU configuration; read logs with `hpc_read_file`.
