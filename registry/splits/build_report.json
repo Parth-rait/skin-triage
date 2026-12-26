@@ -1,0 +1,134 @@
+{
+ "calibration_confirmed_clusters": {
+  "BCC": 152,
+  "MEL": 251,
+  "SCC": 37
+ },
+ "contradictory_duplicates": {
+  "by_dataset": {
+   "isic2019": {
+    "images_excluded": 4,
+    "pairs": 2
+   },
+   "padufes20": {
+    "images_excluded": 26,
+    "pairs": 13
+   }
+  },
+  "images_excluded": 30,
+  "pairs": 15,
+  "pairs_pixel_identical": 15
+ },
+ "duplicate_clusters": {
+  "clusters": 21132,
+  "clusters_spanning_datasets": 859,
+  "clusters_with_more_than_one_image": 9924
+ },
+ "evidence": {
+  "cross_lesion_sweep": {
+   "cross_lesion_pairs": 2084,
+   "median": 0.7422064434404446,
+   "p95": 0.8696666703212879,
+   "pass": {
+    "0.9": 55,
+    "0.93": 43,
+    "0.95": 40,
+    "0.96": 39
+   }
+  },
+  "file_sha256": "bb229ae4ee8d6f9822d2f04ba858118ad592b6ead54dcc648793f18a5af725e5",
+  "rows": 2637,
+  "verified": {
+   "kinds": {
+    "both_labelled_different_subtype": 15,
+    "both_labelled_same_subtype": 230,
+    "excluded_partner": 0,
+    "unlabelled_partner": 0
+   },
+   "max_lesions_in_a_verified_component": 2,
+   "verified_components_with_more_than_one_image": 224,
+   "verified_pairs": 245
+  }
+ },
+ "excluded_by_reason": {
+  "isic2019:atypical melanocytic neoplasm (plan 3.3 [my call]: excluded)": 1,
+  "isic2019:collision lesion (plan 3.3 [my call]: excluded): Collision - Only benign proliferations": 2,
+  "isic2019:contradictory_duplicate": 4,
+  "milk10k:collision lesion (plan 3.3 [my call]: excluded): Collision - At least one malignant proliferation": 18,
+  "milk10k:collision lesion (plan 3.3 [my call]: excluded): Collision - Only benign proliferations": 14,
+  "milk10k:melanoma metastasis (plan 3.3 [my call]: excluded)": 28,
+  "padufes20:contradictory_duplicate": 26
+ },
+ "files_sha256": {
+  "f1_study_flow.csv": "0ae63a7fae4b3fa52085d75862a256400a2623815ba790823044ae23ee821312",
+  "f2_cancer_mix.csv": "9fcc51e2f576e1ffe29bcbb4d2349210f08f80a45c8864d1e5b868bf51f1c763",
+  "isic2019_source_seed0.csv": "ad22709022d90c20d13ea755064fdb8cc20680dcad800ed81286e81025272c3f",
+  "milk10k_target_draw0.csv": "1902f2d9bc0bd9a3f5e243e95b295f94a70cfe74e789aa2fd1fd6b5b33a70a4e",
+  "padufes20_target_draw0.csv": "43748cb86078f8e4391b1e77a1efc123392903f04bae92f320b976362cdda34e",
+  "target_draws.sha256": "6a1977531b0688fd6509368223bf54af7556e2d920c7fe26fb645f12fc540b19"
+ },
+ "gate_scc_at_least_30": true,
+ "groups": {
+  "largest": 31,
+  "size_histogram": {
+   "1": 10519,
+   "2": 6755,
+   "3": 1295,
+   "4": 961,
+   "5": 528,
+   "6": 220,
+   "7": 122,
+   "8": 60,
+   "9": 54,
+   "10": 28,
+   "11": 18,
+   "12": 19,
+   "13": 10,
+   "14": 7,
+   "15": 3,
+   "16": 3,
+   "17": 5,
+   "18": 3,
+   "19": 6,
+   "20": 6,
+   "21": 1,
+   "24": 1,
+   "26": 1,
+   "27": 1,
+   "31": 1
+  }
+ },
+ "h1_cancers_milk10k_confirmed": {
+  "after_clusters": {
+   "BCC": 2422,
+   "MEL": 216,
+   "SCC": 649,
+   "total": 3287
+  },
+  "after_lesions": {
+   "BCC": 2427,
+   "MEL": 216,
+   "SCC": 649,
+   "total": 3292
+  },
+  "before": {
+   "BCC": 2427,
+   "MEL": 216,
+   "SCC": 649,
+   "total": 3292
+  },
+  "removed_by_verified_matches_only_lesions": 0
+ },
+ "isic_patients": {
+  "isic_patients": 369,
+  "isic_patients_spanning_splits": 11,
+  "isic_patients_with_more_than_one_lesion": 30
+ },
+ "rows": 39067,
+ "seed": 0,
+ "source_split_counts": {
+  "calib": 3943,
+  "test": 3811,
+  "train": 17570
+ }
+}
