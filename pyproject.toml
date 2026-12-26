@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "triage"
+version = "0.1.0"
+description = "Skin-cancer triage research prototype. Not for medical use."
+requires-python = ">=3.13"
+dependencies = [
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "numpy>=2.5",
+    "scipy>=1.18",
+    "pandas>=3.1",
+    "pillow>=13",
+    "matplotlib>=3.11",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+# Task 10 feature extraction. torch, torchvision and numpy are provided by the cluster module (python/3.13.5 with
+# torch 2.13.0+cu130) and are never installed with pip (review-10 M5). Do not add them here.
+features = ["timm>=1.0.32", "pillow>=13.0", "pyarrow>=26.0", "safetensors>=0.8"]
+# Task 12 heads (plan 5.1 names scikit-learn for the heads). Installed in ~/envs/triage as 1.10.0.
+heads = ["scikit-learn>=1.10", "pyarrow>=26.0"]
+# Task 14B F13 (UMAP by camera). Installed on the cluster into /scratch/$USER/triage/envs/task14b-umap with
+# --no-index --no-deps from the wheels in /scratch/$USER/triage/wheels/task14b, so ~/envs/triage is not changed.
+# numba 0.68.1 needs numpy<2.6, which the cluster's numpy 2.5.1 satisfies; llvmlite 0.50.0 is its pin.
+umap = ["umap-learn==0.6.1", "pynndescent==0.8.2", "numba==0.68.1", "llvmlite==0.50.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = [
+    "slow: simulations; run with make test-slow",
+    "real: checks on real data files; run on the cluster with make test-real",
+]

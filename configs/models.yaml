@@ -1,0 +1,76 @@
+# Feature models for Task 10 (plan.md 9, Task 10). Read by src/triage/scoring/features.py.
+# Weight files live under TRIAGE_WEIGHTS_ROOT = /scratch/$USER/triage/cache (the torch and hf caches, decision 2026-12-20-10).
+# Changing any value here changes pipeline_hash, so every score and calibration artifact made from it is new
+# (plan.md 6.1). Weights are never in git: they live under TRIAGE_WEIGHTS_ROOT on the cluster.
+# Fetch dates, sizes and sha256 values were recorded on the login node on 20 December 2026 (decision 2026-12-20-03).
+#
+# Field meanings:
+#   entrypoint:   the model constructor used (pipeline_hash input).
+#   resize, crop: shorter-side resize, then centre crop, applied after centre_crop(frac) from crop.py.
+#   interpolation: bilinear or bicubic (torchvision InterpolationMode).
+#   feature:      exact definition of the output vector.
+#   status:       ready = weights fetched and hash recorded; needs_human = a person must supply the file.
+
+models:
+  dinov2_vitb14:
+    status: ready
+    entrypoint: "dinov2.hub.backbones.dinov2_vitb14 (pretrained=False, then local checkpoint, strict)"
+    licence: "Apache 2.0 for code and model weights (dinov2 README.md line 660; MODEL_CARD.md line 32; plan.md 2.5). The xray-DINO and cell-DINO weights in the same repository carry other licences and are not used"
+    source: "facebookresearch/dinov2, GitHub, pinned commit"
+    source_url: "https://github.com/facebookresearch/dinov2"
+    revision: "7764ea0f912e53c92e82eb78a2a1631e92725fc8"
+    checkpoint: "torch/dinov2_vitb14/dinov2_vitb14_pretrain.pth"
+    checkpoint_url: "https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_pretrain.pth"
+    checkpoint_bytes: 346378731
+    checkpoint_sha256: "0b8b82f85de91b424aded121c7e1dcc2b7bc6d0adeea651bf73a13307fad8c73"
+    input_size: 224
+    resize: 256
+    crop: 224
+    interpolation: bicubic
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+    feature: "class token (x_norm_clstoken) joined to the mean of the patch tokens (x_norm_patchtokens), class token first"
+    feature_dim: 1536
+    source_refs: "dinov2/data/transforms.py make_classification_eval_transform (resize 256 bicubic, crop 224, ImageNet mean/std); dinov2/eval/linear.py create_linear_input (class token then patch mean)"
+
+  effnet_b3:
+    status: ready
+    entrypoint: "timm.create_model('efficientnet_b3.ra2_in1k', num_classes=1000), strict load, forward_head(pre_logits=True)"
+    licence: "Apache 2.0 (Hugging Face model card metadata, timm/efficientnet_b3.ra2_in1k); ImageNet-1k training data"
+    source: "timm 1.0.32, Hugging Face repository timm/efficientnet_b3.ra2_in1k, pinned revision"
+    source_url: "https://huggingface.co/timm/efficientnet_b3.ra2_in1k"
+    revision: "0366a75518620e0f2077789202073759f2d61393"
+    checkpoint: "hf/effnet_b3/model.safetensors"
+    checkpoint_url: "https://huggingface.co/timm/efficientnet_b3.ra2_in1k/resolve/0366a75518620e0f2077789202073759f2d61393/model.safetensors"
+    checkpoint_bytes: 49335454
+    checkpoint_sha256: "279d2a53898aa89dab43fd6bd7df9f706aea4cb9cf916223988bbcb8e5850469"
+    input_size: 288
+    resize: 288
+    crop: 288
+    interpolation: bicubic
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+    feature: "global average pool of the final feature map (timm pre-logits), 1536 numbers"
+    feature_dim: 1536
+    source_refs: "config.json in the pinned revision: pretrained_cfg input_size [3,288,288] (train), test_input_size [3,320,320] (test), crop_pct 1.0, bicubic. The model card says train 288, test 320 and its usage snippet resolves the data config with timm resolve_model_data_config(model), without use_test_size, giving 288. Used here: 288 (orchestrator ruling, review-10 item 2; same as Task 13). The weights config.json sets crop_pct 1.0 (the value we use, implemented by resize == crop == 288). timm's registry gives crop_pct 0.875 for this name; that value is not used. The real-weights test checks timm resolve_data_config without use_test_size, and it checks crop_pct 1.0."
+
+  panderm_base:
+    status: ready
+    entrypoint: "panderm_base_patch16_224 from classification/models/modeling_finetune.py, head replaced by Identity (PanDerm_Base_LP)"
+    licence: "CC-BY-NC-ND 4.0, academic research only (plan.md 2.5). Never in the app. Do not share modified weights"
+    source: "SiyuanYan1/PanDerm, GitHub, pinned commit; linear probe script classification/script/lp_reproduce.sh and linear_eval.py"
+    source_url: "https://github.com/SiyuanYan1/PanDerm"
+    revision: "fd7a80748ba7fc3e203fed88f909f4689d0d6f24"
+    checkpoint: "panderm/panderm_bb_data6_checkpoint-499.pth"
+    checkpoint_url: "https://drive.google.com/file/d/17J4MjsZu3gdBP6xAQi_NMDVvH65a00HB (public link in the PanDerm README; fetched 2026-12-21 on the cluster login node after Parth approved, decision 2026-12-21-14)"
+    checkpoint_bytes: 343298382
+    checkpoint_sha256: "be1e0fb108b3bc58721cb5195f136c948160799438f222acf1fd142230ac1ff1"
+    input_size: 224
+    resize: 256
+    crop: 224
+    interpolation: bilinear
+    mean: [0.485, 0.456, 0.406]
+    std: [0.228, 0.224, 0.225]
+    feature: "CLS token after the final LayerNorm (forward_features with lin_probe=True, linear_type standard), 768 numbers"
+    feature_dim: 768
+    source_refs: "classification/models/builder.py get_norm_constants: imagenet std 0.228 (kept as published, not 0.229); get_eval_transforms Resize(256) then CenterCrop(224) with torchvision default bilinear; modeling_finetune.py forward_features returns x[:,0]"

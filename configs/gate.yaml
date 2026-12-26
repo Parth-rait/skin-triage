@@ -1,0 +1,64 @@
+# Quality gate (plan.md Task 11). Cut-offs are fitted by triage.scoring.gate from the data named here, never typed.
+# status: not_ready until BOTH reference groups are fitted. load_gate() refuses to run until then.
+gate_version: "task11-v1"
+status: not_ready
+
+# Engineering limit, not a fitted cut-off: images whose header claims more pixels than this are refused before
+# decoding (T11.4). Awaiting the safety reviewer's confirmation. Wide modes (16-bit, I, F, ...) use a quarter of this
+# (12.5 MP), per R11 cycle 1 finding 4. Comment only: the value is unchanged.
+limits:
+  max_pixels: 50000000
+
+definitions:
+  work_side: 512          # the short side is resized to 512 (bilinear, PIL) before the blur measure
+  blur: "variance of the 4-neighbour Laplacian kernel [[0,1,0],[1,-4,1],[0,1,0]] on the grey (PIL 'L') working image"
+  exposure: "share of pixels with all three RGB channels equal to 0 (black) or to 255 (white), on the decoded original"
+  short_side: "min(width, height) of the decoded original"
+  scope: "Mahalanobis distance of the DINOv2 feature (pipeline_hash in the reference) to the nearer reference group"
+  fit_share: 0.01         # each cut-off is the 1% tail of the fitted reference group
+
+references:
+  isic2019_train:
+    status: partly_fitted
+    reason: "quality cut-offs fitted at commit 8d58b40 (job 23486, cluster path out-8d58b40); the values CSV is byte-identical to the earlier fit (job 23429, WIP commit adbdc93, which is not in main history); scope reference unfitted: waits for the ISIC DINOv2 features (orchestrator job 23422, not finished when fitted)"
+    fit_inputs:
+      tar: "isic2019.tar"
+      tar_sha256: "eda710f862c3eefce88e4e973f60cfaff3df83d2aaafe3af9922f84106709bf3"   # equals registry/checksums/isic2019.tar.sha256
+      split_csv: "registry/splits/isic2019_source_seed0.csv"
+      split_csv_sha256: "ad22709022d90c20d13ea755064fdb8cc20680dcad800ed81286e81025272c3f"
+      split_selection: "split == train"
+      commit: "8d58b409934b54944b6b579be68b89e80ec76a0e"   # the fit ran from this commit (TRIAGE_GIT_COMMIT); it is in this branch's history
+      n_train_ids: 17570
+      n_measured: 17570
+      n_failed: 0
+      values_csv: "/home/parth.rait.pg26/skin-triage-run/task-11-gate/out-8d58b40/isic2019_train_values.csv (cluster, not in git)"
+      values_csv_sha256: "208ea6df7f4e07695043233ba33dba1462ef28c3d8f15856b9cd207cf11d599d"
+      fit_json: "/home/parth.rait.pg26/skin-triage-run/task-11-gate/out-8d58b40/isic2019_train_fit.json (cluster, not in git)"
+      fit_json_sha256: "2848ae458d475af5bb2cfb451f96e483de7db6dfddee10a75cec1d322eb1cbbc"
+    cutoffs:
+      short_side: {fails: low, value: 450.0, reject_share_on_fit_set: 0.0}
+      blur: {fails: low, value: 3.8295962613490713, reject_share_on_fit_set: 0.010017074558907229}
+      exposure_black: {fails: high, value: 0.39766577720642154, reject_share_on_fit_set: 0.010017074558907229}
+      exposure_white: {fails: high, value: 0.00042293914790523184, reject_share_on_fit_set: 0.010017074558907229}
+    any_quality_reject_share_on_fit_set: 0.02908366533864542
+    scope:
+      status: unfitted
+      reason: "ISIC DINOv2 features exist (~/skin-triage-run/features-v3/isic2019/dinov2_vitb14.parquet, 25,331 rows, pipeline hash ea4e67df...; train rows are selected with registry/splits/isic2019_source_seed0.csv). The scope reference is not fitted: its cut-off method is decision 15 (supervisor), so the mean, precision and cut-off wait for that decision"
+  fitzpatrick17k_pool:
+    status: unfitted
+    reason: "no images: the Fitzpatrick17k original images were refused (not scraped) and Fitzpatrick17k-C awaits its authors. Not substituted by any other set (scientific change, needs the supervisor)"
+    fit_inputs: null
+    cutoffs: null
+
+# Record of the T11.3 photo set (record-keeping only: no cut-off, no threshold). The photos are not patient data.
+t11_3_photo_set:
+  status: staged              # 100 photos on the cluster; T11.3 has not been run (see the Task 11 blocker list)
+  n: 100
+  source: "Open Images V7 validation images, 2018_04 image list (CVDF image mirror)"
+  licence: "CC BY 2.0"
+  selection_seed: 20261221
+  build_script: "slurm/openimages_build.sh at commit 9a0a437"
+  build_script_sha256: "49ee78216b04b108c6d8388c1c217f913bec6181464d8f50dd5007d386cee3ef"
+  manifest_sha256: "63646c15325d549af0a0c4fbcdb2b4c0c78ee15f35a1e9247520b466b9c01d26"
+  card: "registry/data_cards/openimages_nonskin.md"
+  verified_by: "job 24218 (card_build.py, exit 0, 100 rows, 0 errors)"

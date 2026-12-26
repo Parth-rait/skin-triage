@@ -1,0 +1,36 @@
+# Data never enters git (plan 6.1, 5.2)
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.bmp
+*.dcm
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.parquet
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npy
+*.npz
+/data/
+/raw/
+**/ddi/**
+**/midas/**
+# DDI as downloaded by hand (never in git: test-only, research-use agreement)
+ddi_*
+/Files_files/
+# allow figures for the paper only where explicitly added with -f after review
+# environments and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.DS_Store
+logs/
+.claude/worktrees/
