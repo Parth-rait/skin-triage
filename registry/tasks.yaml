@@ -1,0 +1,39 @@
+# Task ledger. Owner: Opus orchestrator. plan.md 0.3 stays the primary progress board.
+# states: NOT_STARTED READY CLAIMED IMPLEMENTING TESTING REVIEW_PENDING CHANGES_REQUIRED BLOCKED_HUMAN BLOCKED_SYSTEM APPROVED DONE
+# needs: task-level dependencies derived from plan.md 0.3, "Uses"/"Produces" and Part 9 text.
+tasks:
+  1:  {phase: 0, needs: [], state: BLOCKED_HUMAN, owner: orchestrator+user, note: "checklist + DRAFT prereg by agent; registrations, reviewers, supervisor are human"}
+  2:  {phase: 0, needs: [], state: DONE, owner: task-implementer, review: review-02.md, merge: f25842b, note: "CI run BLOCKED_HUMAN (no remote)"}
+  3:  {phase: 0, needs: [], state: AGENT_APPROVED, owner: hpc-engineer, review: review-03.md, merge: 46d65ec, note: "T3.1-T3.4 all passed on GPU (job 23054); human R3 pending D8"}
+  4:  {phase: 1, needs: [2, 3], state: AGENT_APPROVED, owner: statistics-engineer, review: review-04.md, merge: 98ed9c4, note: "stats + safety APPROVED; regression 23132 green; human R4 pending D8"}
+  5:  {phase: 1, needs: [4], state: AGENT_APPROVED, owner: statistics-engineer, review: review-05.md, merge: 44bad95, note: "stats review APPROVED after comment fix; regression 23179 green; human stats reviewer must sign R5 + decision 05"}
+  6:  {phase: 1, needs: [2, 3, "4-interface"], state: DONE, owner: statistics-engineer, review: review-06.md, merge: 59c3cce, note: "human stats reviewer should still see before Task 15"}
+  7:  {phase: 2, needs: [1, 2, 3], state: AGENT_APPROVED, owner: data-engineer, review: review-07.md, merge: 7c24960, note: "human data reviewer (D8) must sign R7; public datasets; regression 23228 green; licence questions with supervisor; DDI/MIDAS/F17k-C images await Task 1"}
+  8:  {phase: 2, needs: [2, 7], state: AGENT_APPROVED, owner: data-engineer, review: review-08.md, merge: 60704a9, note: "agent R8 APPROVED (23164); regression 23166 green; human R8 pending (D8); decisions 06/07 provisional"}
+  9:  {phase: 2, needs: [7, 8], state: AGENT_APPROVED, owner: data-engineer, review: review-09.md, merge: 28b47af, note: "F-chain fix merged 28b47af (narrow R9 APPROVED, splits byte-identical); low doc/test follow-ups in review-09; R9 APPROVED (23389-23392); human R9 pending D8; duplicate rule per provisional decision 09; target split per provisional 08; Fitzpatrick split waits for images"}
+  10: {phase: 3, needs: [3, 9], state: AGENT_APPROVED, owner: task-implementer, review: review-10.md, merge: ca74e5f, note: "R10 APPROVED cycle 4; regression 23409+23412 green; human R10 pending D8; code and synthetic tests only (decision 10); no real extraction before task 9 approval and GPU smoke; PanDerm weights are Task 1.4; FOLLOW-UP (review-11 L10 and cycle 1 finding 4, blocks task 21; review-12 cycle 2 finding 1 HIGH, blocks task 15): pipeline_hash must cover decode_image source; decode_image needs the format allowlist, the aspect-ratio guard, MPO frame-0 handling and a streamed 16-bit conversion"}
+  11: {phase: 3, needs: [3, 9, 10], state: IN_PROGRESS, merge: 4bf58f6, note3: "code and follow-ups APPROVED and merged; gate not_ready. T11.3 waits only for decision 15 (supervisor); clinical reference, T11.5 and rejection report wait for Fitzpatrick17k-C images (Parth)", owner: task-implementer, branch: worktree-agent-ad4b06645c83d0f4a, review: review-11.md, files: [src/triage/scoring/gate.py, configs/gate.yaml, tests/scoring/test_gate.py], note: "code and synthetic tests now; scope cut-off on the clinical reference waits for the Fitzpatrick17k-C images (human); D12 (noise measure) pending; scope check uses DINOv2 features"}
+  12: {phase: 3, needs: [10], state: AGENT_APPROVED, owner: task-implementer, merge: 08e67aa, followups: "hash follow-up APPROVED and merged 6fe60e3; use features-v3 and scores-v3 (restamp checked, review-10)", branch: worktree-agent-ab112e6687a9703da, review: review-12.md, files: [src/triage/scoring/heads.py, src/triage/scoring/classic.py, tests/scoring/test_heads.py], note: "impl bf4c4dc, make test 867 passed (23445), 4 rungs scored (23442, 23449-23451); R12 leakage-auditor next; target scores saved, never summarised before Task 15; PanDerm rung waits for weights"}
+  13: {phase: 3, needs: [3, 9], state: AGENT_APPROVED, merge: "36881b9", review: review-13.md, followups: "L1 ensemble hash order test; score tables restamped (scores-v3-finetuned, checked 24171); record decoder hash at next training", result: "ensemble ISIC biopsy AUROC 0.9332 vs frozen 0.8784", owner: task-implementer, branch: worktree-agent-a087cec3aee4c1381, files: [src/triage/scoring/finetune.py, slurm/finetune.sh, tests/scoring/test_finetune.py], note: "code ad829a4, make test 866 passed (23547); GPU array 23550 all 5 seeds COMPLETED 0:0; ISIC test AUROC biopsy rule 0.913-0.924 per seed; R13 code-reviewer next"}
+  14: {phase: 3, needs: [2], state: IN_PROGRESS, owner: task-implementer, files: [src/triage/figures/, tests/figures/, Makefile, registry/results/], note: "part B stage 1 merged 122d3b8 (regression 24198 green); stage 2: ISIC tables done (24202-24204), F12 drawn on the cluster (24206), display round merged; human printed-size look NOT DONE; real F13 after the tag; part A merged, regression 23331 green (review-14); part B (explain.py, F12, F13, F1/F2, ISIC versions, make figures from hashed results only) needs 9/10/12; human printed-size look pending"}
+  15: {phase: gate, needs: [4, 5, 6, 9, 10, 11, 12, 13, 14, "supervisor"], state: IN_PROGRESS, owner: statistics-engineer, note: "draft and lock APPROVED by agent review and merged; waits for supervisor (15a), human statistics reviewer (D8) and label-map check; no tag; H2 and H3 statistic code must be written and registered before the tag; lock.py must check that tag prereg-v1 points at the registered commit (review-14); real F13 waits for the tag"}
+  16: {phase: 4, needs: [15], state: NOT_STARTED}
+  17: {phase: 4, needs: [15], state: NOT_STARTED}
+  18: {phase: 4, needs: [15, 16, 17], state: NOT_STARTED, note: "Holm step needs H1 and H2 p-values"}
+  19: {phase: 4, needs: [15], state: NOT_STARTED}
+  20: {phase: 4, needs: [16, 17, 18, 19], state: NOT_STARTED}
+  21: {phase: 5, needs: [20, "10-followup-decode (done, 75e313f)"], state: NOT_STARTED}
+  22: {phase: 5, needs: [21], state: NOT_STARTED}
+  23: {phase: 5, needs: [20], state: NOT_STARTED}
+  24: {phase: 5, needs: [21, 22, 23, "human-publish"], state: NOT_STARTED}
+  25: {phase: 6, needs: [20, "D4"], state: NOT_STARTED, optional: true}
+  26: {phase: 7, needs: [20, "D5"], state: NOT_STARTED, optional: true}
+  27: {phase: 7, needs: [26], state: NOT_STARTED, optional: true}
+  28: {phase: 7, needs: [27], state: NOT_STARTED, optional: true}
+  29: {phase: 8, needs: [24, "D11"], state: NOT_STARTED, note: "locked releases, IEC 62304 (decision 13)"}
+  30: {phase: 8, needs: [29], state: NOT_STARTED, note: "risk file ISO 14971; clinician and supervisor sign"}
+  31: {phase: 8, needs: [22, "D11"], state: NOT_STARTED, note: "usability IEC 62366; people run sessions"}
+  32: {phase: 8, needs: [21, 29], state: NOT_STARTED, note: "fault injection"}
+  33: {phase: 8, needs: [29], state: NOT_STARTED, note: "drift monitor and stop rule"}
+  34: {phase: 8, needs: [21, "D11"], state: NOT_STARTED, note: "DPDP privacy; lawyer reviews"}
+  35: {phase: 8, needs: [29, 30], state: NOT_STARTED, note: "QMS starter ISO 13485"}
