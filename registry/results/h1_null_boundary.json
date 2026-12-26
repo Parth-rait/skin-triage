@@ -1,0 +1,30 @@
+[
+ {
+  "alpha": 0.05,
+  "k_reject": 186,
+  "label": "all eligible cancers",
+  "n": 3287,
+  "null_boundary_false_alarm": 0.0472887578014665
+ },
+ {
+  "alpha": 0.016666666666666666,
+  "k_reject": 192,
+  "label": "all eligible cancers",
+  "n": 3287,
+  "null_boundary_false_alarm": 0.01652654856941359
+ },
+ {
+  "alpha": 0.05,
+  "k_reject": 17,
+  "label": "melanoma alone",
+  "n": 216,
+  "null_boundary_false_alarm": 0.04453182242900555
+ },
+ {
+  "alpha": 0.016666666666666666,
+  "k_reject": 19,
+  "label": "melanoma alone",
+  "n": 216,
+  "null_boundary_false_alarm": 0.012717839424834825
+ }
+]

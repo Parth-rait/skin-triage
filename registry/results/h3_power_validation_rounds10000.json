@@ -1,0 +1,41 @@
+{
+ "basis": "INVENTED normal scores (labelled grid); paired bootstrap with threshold refit per round",
+ "rounds": 10000,
+ "rows": [
+  {
+   "alpha": 0.05,
+   "d_dino": 0.3,
+   "d_effnet": 0.3,
+   "invented": true,
+   "power": 0.38,
+   "rho": 0.5,
+   "rounds": 10000,
+   "runs": 300,
+   "s0": 0.2,
+   "scenario": "alternative: PanDerm better than both by d (0.1 to 0.6)",
+   "se": 0.0280237994093116,
+   "seed": 20261223,
+   "truth_diff_dino": 0.04194462568460748,
+   "truth_diff_effnet": 0.04109321710536522
+  },
+  {
+   "alpha": 0.016666666666666666,
+   "d_dino": 0.3,
+   "d_effnet": 0.3,
+   "invented": true,
+   "power": 0.19666666666666666,
+   "rho": 0.5,
+   "rounds": 10000,
+   "runs": 300,
+   "s0": 0.2,
+   "scenario": "alternative: PanDerm better than both by d (0.1 to 0.6)",
+   "se": 0.02294841235531621,
+   "seed": 20261223,
+   "truth_diff_dino": 0.04194462568460748,
+   "truth_diff_effnet": 0.04109321710536522
+  }
+ ],
+ "runs": 300,
+ "scenario": "alt",
+ "seed": 20261223
+}

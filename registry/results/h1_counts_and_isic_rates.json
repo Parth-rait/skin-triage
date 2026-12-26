@@ -1,0 +1,117 @@
+{
+  "isic_source": {
+    "classic": {
+      "calib_cancers": 440,
+      "lam": 0.17726145957006545,
+      "miss_rate": 0.036281179138321996,
+      "per_type": {
+        "BCC": {
+          "misses": 2,
+          "n": 153
+        },
+        "MEL": {
+          "misses": 13,
+          "n": 251
+        },
+        "SCC": {
+          "misses": 1,
+          "n": 37
+        }
+      },
+      "test_cancers": 441,
+      "test_misses": 16,
+      "wilson_high": 0.058117570511779695,
+      "wilson_low": 0.02245373890643944
+    },
+    "dinov2_vitb14": {
+      "calib_cancers": 440,
+      "lam": 0.13627255870660376,
+      "miss_rate": 0.024943310657596373,
+      "per_type": {
+        "BCC": {
+          "misses": 0,
+          "n": 153
+        },
+        "MEL": {
+          "misses": 10,
+          "n": 251
+        },
+        "SCC": {
+          "misses": 1,
+          "n": 37
+        }
+      },
+      "test_cancers": 441,
+      "test_misses": 11,
+      "wilson_high": 0.04410744944285857,
+      "wilson_low": 0.013983940890231437
+    },
+    "effnet_b3": {
+      "calib_cancers": 440,
+      "lam": 0.1708251215687781,
+      "miss_rate": 0.031746031746031744,
+      "per_type": {
+        "BCC": {
+          "misses": 1,
+          "n": 153
+        },
+        "MEL": {
+          "misses": 13,
+          "n": 251
+        },
+        "SCC": {
+          "misses": 0,
+          "n": 37
+        }
+      },
+      "test_cancers": 441,
+      "test_misses": 14,
+      "wilson_high": 0.052576362873204927,
+      "wilson_low": 0.019002978910962545
+    },
+    "panderm_base": {
+      "calib_cancers": 440,
+      "lam": 0.1406644405773197,
+      "miss_rate": 0.02947845804988662,
+      "per_type": {
+        "BCC": {
+          "misses": 0,
+          "n": 153
+        },
+        "MEL": {
+          "misses": 13,
+          "n": 251
+        },
+        "SCC": {
+          "misses": 0,
+          "n": 37
+        }
+      },
+      "test_cancers": 441,
+      "test_misses": 13,
+      "wilson_high": 0.049776483318897606,
+      "wilson_low": 0.01730687464824405
+    }
+  },
+  "milk10k_eligible_counts": {
+    "BCC": 2422,
+    "MEL": 216,
+    "SCC": 649,
+    "total": 3287
+  },
+  "milk10k_test_counts": {
+    "BCC": 1208,
+    "MEL": 112,
+    "SCC": 335,
+    "lesions_before_cluster_rule": 1659,
+    "total": 1655
+  },
+  "o7_device_pairs_eligible_lesions": {
+    "exactly_one_each": 4351,
+    "exceptions": {
+      "missing_one_camera": 0,
+      "two_dermoscopic_or_two_clinical": 0
+    },
+    "lesions": 4351
+  }
+}

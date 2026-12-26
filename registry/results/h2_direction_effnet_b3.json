@@ -1,0 +1,73 @@
+{
+  "calib_size_440": {
+    "lam": 0.12153569629507657,
+    "mix_high": 0.001617721076019826,
+    "mix_low": -0.04421225009445031,
+    "mix_point": -0.017972278979422947,
+    "mix_source": {
+      "BCC": 0.32045454545454544,
+      "MEL": 0.5886363636363636,
+      "SCC": 0.09090909090909091
+    },
+    "mix_target": {
+      "BCC": 0.7858880778588808,
+      "MEL": 0.043795620437956206,
+      "SCC": 0.170316301703163
+    },
+    "mr_source": {
+      "BCC": 0.0070921985815602835,
+      "MEL": 0.04633204633204633,
+      "SCC": 0.05
+    },
+    "n_boot": 2000,
+    "n_by_type": {
+      "BCC": 141,
+      "MEL": 259,
+      "SCC": 40
+    },
+    "n_cancers": 440,
+    "n_valid": 2000,
+    "seed": 0,
+    "sign": "unclear"
+  },
+  "features": "/home/parth.rait.pg26/skin-triage-run/features-v3/isic2019/effnet_b3.parquet",
+  "full_train": {
+    "lam": 0.14444443113937933,
+    "mix_high": -0.02526247863923662,
+    "mix_low": -0.04714389437122018,
+    "mix_point": -0.034875638336709244,
+    "mix_source": {
+      "BCC": 0.34647201946472017,
+      "MEL": 0.5698296836982968,
+      "SCC": 0.08369829683698297
+    },
+    "mix_target": {
+      "BCC": 0.7858880778588808,
+      "MEL": 0.043795620437956206,
+      "SCC": 0.170316301703163
+    },
+    "mr_source": {
+      "BCC": 0.004213483146067416,
+      "MEL": 0.07173356105892399,
+      "SCC": 0.011627906976744186
+    },
+    "n_boot": 2000,
+    "n_by_type": {
+      "BCC": 712,
+      "MEL": 1171,
+      "SCC": 172
+    },
+    "n_cancers": 2055,
+    "n_valid": 2000,
+    "seed": 0,
+    "sign": "negative"
+  },
+  "isic_split": "/scratch/parth.rait.pg26/triage/run/task-15/h2dir-effnet_b3/repo/registry/splits/isic2019_source_seed0.csv",
+  "model": "effnet_b3",
+  "oof_file": "/scratch/parth.rait.pg26/triage/derived/task-15/oof_effnet_b3.parquet",
+  "pad_counts": {
+    "BCC": 646,
+    "MEL": 36,
+    "SCC": 140
+  }
+}

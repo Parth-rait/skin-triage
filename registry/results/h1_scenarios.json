@@ -1,0 +1,118 @@
+{
+  "calibration_counts": {
+    "BCC": 152,
+    "MEL": 251,
+    "SCC": 37
+  },
+  "eligible_counts": {
+    "BCC": 2422,
+    "MEL": 216,
+    "SCC": 649
+  },
+  "models": {
+    "classic": {
+      "calib_draw_all": {
+        "rate": 0.0243,
+        "se": 0.0015397892712965629
+      },
+      "calib_draw_melanoma": {
+        "rate": 0.0115,
+        "se": 0.0010661965109678422
+      },
+      "mix_only_eligible": {
+        "rate": 5.465974326575297e-23,
+        "se": 5.463155466409396e-23
+      },
+      "pool_cancers": {
+        "BCC": 712,
+        "MEL": 1171,
+        "SCC": 172
+      }
+    },
+    "dinov2_vitb14": {
+      "calib_draw_all": {
+        "rate": 0.0243,
+        "se": 0.0015397892712965629
+      },
+      "calib_draw_melanoma": {
+        "rate": 0.0115,
+        "se": 0.0010661965109678422
+      },
+      "mix_only_eligible": {
+        "rate": 3.763338062862046e-37,
+        "se": 3.762820393408612e-37
+      },
+      "pool_cancers": {
+        "BCC": 712,
+        "MEL": 1171,
+        "SCC": 172
+      }
+    },
+    "effnet_b3": {
+      "calib_draw_all": {
+        "rate": 0.0243,
+        "se": 0.0015397892712965629
+      },
+      "calib_draw_melanoma": {
+        "rate": 0.0115,
+        "se": 0.0010661965109678422
+      },
+      "mix_only_eligible": {
+        "rate": 9.871870545032494e-38,
+        "se": 9.871869721636908e-38
+      },
+      "pool_cancers": {
+        "BCC": 712,
+        "MEL": 1171,
+        "SCC": 172
+      }
+    },
+    "panderm_base": {
+      "calib_draw_all": {
+        "rate": 0.0243,
+        "se": 0.0015397892712965629
+      },
+      "calib_draw_melanoma": {
+        "rate": 0.0115,
+        "se": 0.0010661965109678422
+      },
+      "mix_only_eligible": {
+        "rate": 4.461872014237754e-24,
+        "se": 2.556784883057964e-24
+      },
+      "pool_cancers": {
+        "BCC": 712,
+        "MEL": 1171,
+        "SCC": 172
+      }
+    }
+  },
+  "plan_2_3_check": [
+    {
+      "n": 3292,
+      "power_alpha_0_05": 0.810525822747872,
+      "power_alpha_0_05_over_3": 0.6402271464449517,
+      "true_rate": 0.06
+    },
+    {
+      "n": 3292,
+      "power_alpha_0_05": 0.9992124934601536,
+      "power_alpha_0_05_over_3": 0.9960034775456122,
+      "true_rate": 0.07
+    },
+    {
+      "n": 216,
+      "power_alpha_0_05": 0.5640678434987814,
+      "power_alpha_0_05_over_3": 0.36781205804788664,
+      "true_rate": 0.08
+    },
+    {
+      "n": 216,
+      "power_alpha_0_05": 0.8789526404141546,
+      "power_alpha_0_05_over_3": 0.7541536921783616,
+      "true_rate": 0.1
+    }
+  ],
+  "runs": 10000,
+  "seed": 20261223
+}

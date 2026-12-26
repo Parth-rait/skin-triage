@@ -1,0 +1,73 @@
+{
+  "calib_size_440": {
+    "lam": 0.14709376574669458,
+    "mix_high": -0.007652881002432667,
+    "mix_low": -0.04251957200907236,
+    "mix_point": -0.02337685823087283,
+    "mix_source": {
+      "BCC": 0.32045454545454544,
+      "MEL": 0.5886363636363636,
+      "SCC": 0.09090909090909091
+    },
+    "mix_target": {
+      "BCC": 0.7858880778588808,
+      "MEL": 0.043795620437956206,
+      "SCC": 0.170316301703163
+    },
+    "mr_source": {
+      "BCC": 0.0,
+      "MEL": 0.05019305019305019,
+      "SCC": 0.05
+    },
+    "n_boot": 2000,
+    "n_by_type": {
+      "BCC": 141,
+      "MEL": 259,
+      "SCC": 40
+    },
+    "n_cancers": 440,
+    "n_valid": 2000,
+    "seed": 0,
+    "sign": "negative"
+  },
+  "features": "/home/parth.rait.pg26/skin-triage-run/features-v3/isic2019/dinov2_vitb14.parquet",
+  "full_train": {
+    "lam": 0.16619569565424824,
+    "mix_high": -0.0233102322249587,
+    "mix_low": -0.04495991017259988,
+    "mix_point": -0.032970016600376996,
+    "mix_source": {
+      "BCC": 0.34647201946472017,
+      "MEL": 0.5698296836982968,
+      "SCC": 0.08369829683698297
+    },
+    "mix_target": {
+      "BCC": 0.7858880778588808,
+      "MEL": 0.043795620437956206,
+      "SCC": 0.170316301703163
+    },
+    "mr_source": {
+      "BCC": 0.004213483146067416,
+      "MEL": 0.07002561912894961,
+      "SCC": 0.023255813953488372
+    },
+    "n_boot": 2000,
+    "n_by_type": {
+      "BCC": 712,
+      "MEL": 1171,
+      "SCC": 172
+    },
+    "n_cancers": 2055,
+    "n_valid": 2000,
+    "seed": 0,
+    "sign": "negative"
+  },
+  "isic_split": "/scratch/parth.rait.pg26/triage/run/task-15/h2dir/repo/registry/splits/isic2019_source_seed0.csv",
+  "model": "dinov2_vitb14",
+  "oof_file": "/scratch/parth.rait.pg26/triage/derived/task-15/oof_dinov2_vitb14.parquet",
+  "pad_counts": {
+    "BCC": 646,
+    "MEL": 36,
+    "SCC": 140
+  }
+}

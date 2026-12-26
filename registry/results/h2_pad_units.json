@@ -1,0 +1,5214 @@
+{
+ "labels_only": true,
+ "metadata_all_confirmed": {
+  "images_by_type": {
+   "BCC": 845,
+   "MEL": 52,
+   "SCC": 192
+  },
+  "lesion_keys_by_type": {
+   "BCC": 652,
+   "MEL": 36,
+   "SCC": 145
+  }
+ },
+ "mix_term_by_unit": {
+  "clusters": -0.032970016600376996,
+  "images": -0.03260480688470227,
+  "lesion_keys": -0.03295432179099573,
+  "patients": -0.03192509199201359
+ },
+ "patient_composition": [
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_10"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_101"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_104"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_106"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_108"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_109"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_110"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_112"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_113"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_114"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_115"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_117"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_118"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_119"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_120"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_121"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_122"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_123"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_126"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_128"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_13"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_131"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_132"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_134"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_135"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_136"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_138"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_139"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_14"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_141"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_142"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_143"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_145"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_146"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_147"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_149"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_15"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_150"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_151"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_152"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_153"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_154"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_155"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_156"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_158"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_159"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_16"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_160"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_161"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_162"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_164"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_165"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_166"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_167"
+  },
+  {
+   "counts": {
+    "BCC": 4,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_168"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_170"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_171"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_172"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_177"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_178"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_179"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_180"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_181"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_183"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_185"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_187"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_188"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_190"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_191"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_192"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_193"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_196"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_197"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_198"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_20"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_200"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_202"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_204"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_206"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_207"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_208"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_21"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_211"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_212"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_214"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_215"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_216"
+  },
+  {
+   "counts": {
+    "BCC": 4,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_217"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 2
+   },
+   "patient_id": "PAT_219"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_220"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_221"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_223"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_224"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_227"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_228"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_229"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_233"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_235"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_237"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_240"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_241"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_242"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_243"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_245"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_247"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_248"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_251"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_252"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_253"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_255"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_256"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_257"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_258"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_259"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_261"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_262"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_263"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_264"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_265"
+  },
+  {
+   "counts": {
+    "BCC": 4,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_267"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_268"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_269"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_270"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_271"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_272"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_273"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_274"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_275"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_277"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_279"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_280"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_281"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_282"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_288"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_290"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_291"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_294"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_295"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_296"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_299"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_30"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_300"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_301"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_303"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_304"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_305"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_306"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_307"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_308"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_309"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_31"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_312"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_313"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_314"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_315"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_316"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_318"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_319"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_32"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_320"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_321"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_323"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_324"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_325"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_326"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_328"
+  },
+  {
+   "counts": {
+    "BCC": 6,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_330"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_333"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_334"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_336"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_337"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 2
+   },
+   "patient_id": "PAT_338"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_34"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_340"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_342"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_346"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_349"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_35"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_351"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_354"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_355"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_356"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_357"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_358"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_359"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_36"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_360"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_361"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_362"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_363"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_364"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 2
+   },
+   "patient_id": "PAT_365"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_366"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_367"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_368"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 2
+   },
+   "patient_id": "PAT_369"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_372"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_373"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_375"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_377"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_378"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_379"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_38"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_380"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_381"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_382"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_383"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_385"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_386"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_387"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_388"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_39"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_390"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_392"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_394"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_395"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_396"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 2
+   },
+   "patient_id": "PAT_397"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_40"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_400"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_402"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_406"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_407"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_409"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_41"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_412"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_413"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_416"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_419"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_42"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_422"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_423"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_426"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_43"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_430"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_431"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_432"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_433"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_435"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_441"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_442"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_443"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_445"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_447"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_448"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_45"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_451"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_452"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_453"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_454"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_455"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_456"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_457"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_458"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_459"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_46"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_460"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_461"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_462"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_463"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_464"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_466"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_467"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_468"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_470"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_472"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_473"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_474"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_475"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_477"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_478"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_479"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_48"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_480"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_481"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_482"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_483"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_485"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_486"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_487"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_488"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_489"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_49"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_490"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_491"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_492"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_493"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_494"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_495"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_497"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_499"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_50"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_500"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_503"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_505"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_506"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_507"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_51"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_510"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_512"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_513"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_514"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_516"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_517"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_519"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_520"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_521"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_522"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_523"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_524"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_526"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_527"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_529"
+  },
+  {
+   "counts": {
+    "BCC": 4,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_53"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_530"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_531"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_532"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_534"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_535"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_537"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_54"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_540"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_544"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_545"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_547"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_549"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_55"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_550"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_551"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_553"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_554"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_557"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_558"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_559"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_56"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_561"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_562"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_563"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_564"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_565"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_567"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_568"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_571"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_572"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_573"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_574"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_575"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_576"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_58"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_580"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_581"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_582"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_583"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_587"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_59"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_590"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_591"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_593"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_596"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_597"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_598"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_600"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_601"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_604"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_605"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_609"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_610"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_611"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_612"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_613"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_614"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_618"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_619"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_62"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_620"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_622"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_624"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_626"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_628"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_629"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_63"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_630"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_631"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_632"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_633"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_636"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 2
+   },
+   "patient_id": "PAT_637"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_639"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_640"
+  },
+  {
+   "counts": {
+    "BCC": 6,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_645"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_646"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_650"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_652"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_653"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_654"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_655"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_656"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_657"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_658"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_660"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_662"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_663"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_664"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_666"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_667"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_668"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_669"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_67"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_674"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_677"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_678"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_679"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_68"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_680"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_681"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_682"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_683"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_684"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_686"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_687"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_688"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 2
+   },
+   "patient_id": "PAT_689"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_690"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_691"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_692"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_695"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_697"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_698"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_699"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_70"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_703"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_705"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_708"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_709"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_710"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_711"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_712"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_713"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_714"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_716"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_717"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_718"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_719"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_720"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_721"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_722"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_723"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_724"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_726"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_727"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_728"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_729"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_73"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_730"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_734"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_736"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_737"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_738"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_74"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_741"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_744"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_745"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_746"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_747"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_75"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_751"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_752"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_753"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_754"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_758"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_76"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_760"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_761"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_762"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_764"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_766"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_767"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_768"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_770"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 2
+   },
+   "patient_id": "PAT_771"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_773"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_774"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_775"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_776"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_778"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_779"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_78"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_780"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_781"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_782"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_785"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_786"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_787"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_788"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_789"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_79"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_794"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_796"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_797"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_8"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_800"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_801"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_803"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_805"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_806"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_809"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_810"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_812"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_813"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_814"
+  },
+  {
+   "counts": {
+    "BCC": 4,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_815"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_816"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_817"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_818"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_82"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_821"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_822"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_823"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_824"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_826"
+  },
+  {
+   "counts": {
+    "BCC": 4,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_827"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_829"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_83"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_830"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_832"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_833"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_834"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_835"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_837"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_838"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_84"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_840"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_841"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_842"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_844"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_845"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_847"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_849"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_850"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_852"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_853"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_854"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_856"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_857"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_858"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_859"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_86"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_860"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_864"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_866"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_867"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_872"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_874"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_875"
+  },
+  {
+   "counts": {
+    "BCC": 3,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_876"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_877"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_879"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_88"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_881"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 2
+   },
+   "patient_id": "PAT_882"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_884"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_885"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_887"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_888"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_89"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_890"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_891"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_894"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_895"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_896"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_897"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_899"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_90"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_901"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_902"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_903"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_904"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_905"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_906"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_908"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_911"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_912"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_913"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_915"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_918"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_919"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_920"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_923"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_924"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_926"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_927"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_928"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_93"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_930"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_933"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_934"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 2
+   },
+   "patient_id": "PAT_935"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_936"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_938"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_940"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_943"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_944"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_945"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_946"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_947"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_948"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_949"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_950"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_952"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_953"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_954"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_955"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_959"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_96"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_962"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 2
+   },
+   "patient_id": "PAT_963"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_964"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_966"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_967"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_968"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_97"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_970"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_972"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_974"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_975"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_976"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_978"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_98"
+  },
+  {
+   "counts": {
+    "BCC": 2,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_980"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_981"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_985"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_986"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_988"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_989"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_99"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 0,
+    "SCC": 1
+   },
+   "patient_id": "PAT_990"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_993"
+  },
+  {
+   "counts": {
+    "BCC": 1,
+    "MEL": 0,
+    "SCC": 0
+   },
+   "patient_id": "PAT_994"
+  },
+  {
+   "counts": {
+    "BCC": 0,
+    "MEL": 1,
+    "SCC": 0
+   },
+   "patient_id": "PAT_995"
+  }
+ ],
+ "source_miss_rates": {
+  "BCC": 0.004213483146067416,
+  "MEL": 0.07002561912894961,
+  "SCC": 0.023255813953488372
+ },
+ "source_shares": {
+  "BCC": 0.34647201946472017,
+  "MEL": 0.5698296836982968,
+  "SCC": 0.08369829683698297
+ },
+ "units": {
+  "clusters": {
+   "by_type": {
+    "BCC": 646,
+    "MEL": 36,
+    "SCC": 140
+   },
+   "distinct": 821,
+   "multi_type_clusters": 1,
+   "share": {
+    "BCC": 0.7858880778588808,
+    "MEL": 0.043795620437956206,
+    "SCC": 0.170316301703163
+   },
+   "sum_by_type": 822
+  },
+  "excluded": {
+   "not_a_target_type": 1202,
+   "not_biopsy_confirmed": 0
+  },
+  "images": {
+   "by_type": {
+    "BCC": 833,
+    "MEL": 52,
+    "SCC": 185
+   },
+   "distinct": 1070,
+   "share": {
+    "BCC": 0.7785046728971963,
+    "MEL": 0.048598130841121495,
+    "SCC": 0.17289719626168223
+   },
+   "sum_by_type": 1070
+  },
+  "lesion_keys": {
+   "by_type": {
+    "BCC": 646,
+    "MEL": 36,
+    "SCC": 141
+   },
+   "distinct": 823,
+   "share": {
+    "BCC": 0.7849331713244229,
+    "MEL": 0.04374240583232078,
+    "SCC": 0.17132442284325639
+   },
+   "sum_by_type": 823
+  },
+  "patients": {
+   "by_type": {
+    "BCC": 508,
+    "MEL": 36,
+    "SCC": 129
+   },
+   "distinct": 639,
+   "patient_type_pairs": 673,
+   "share": {
+    "BCC": 0.7548291233283804,
+    "MEL": 0.05349182763744428,
+    "SCC": 0.19167904903417535
+   },
+   "sum_by_type": 673
+  },
+  "split_counts": {
+   "pool": 1115,
+   "test": 1157
+  },
+  "split_rows": 2272
+ }
+}

@@ -1,0 +1,16 @@
+H3 smallest difference with 80% power (DINOv2 minus PanDerm, true miss-rate points)
+rho=0.5 s0=0.2 alpha=0.0167: d*=0.523  miss-rate difference=8.62 points
+rho=0.5 s0=0.2 alpha=0.0500: d*=0.442  miss-rate difference=6.89 points
+rho=0.5 s0=0.5 alpha=0.0167: d*=0.517  miss-rate difference=12.00 points
+rho=0.5 s0=0.5 alpha=0.0500: d*=0.436  miss-rate difference=9.64 points
+rho=0.8 s0=0.2 alpha=0.0167: d*=0.441  miss-rate difference=6.85 points
+rho=0.8 s0=0.2 alpha=0.0500: d*=0.368  miss-rate difference=5.42 points
+rho=0.8 s0=0.5 alpha=0.0167: d*=0.434  miss-rate difference=9.58 points
+rho=0.8 s0=0.5 alpha=0.0500: d*=0.361  miss-rate difference=7.70 points
+OPTION B, no appearance: excess (points) where one-sided power crosses 0.80
+scale=1 alpha=0.0500: -0.82 points
+scale=1 alpha=0.0167: -1.19 points
+scale=152 alpha=0.0500: -0.64 points
+scale=152 alpha=0.0167: -0.79 points
+scale=300 alpha=0.0500: -0.28 points
+scale=300 alpha=0.0167: -0.56 points

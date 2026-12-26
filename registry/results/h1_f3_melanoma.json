@@ -1,0 +1,231 @@
+{
+ "cal_counts": {
+  "BCC": 152,
+  "MEL": 251,
+  "SCC": 37
+ },
+ "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+ "exact_iid_threshold_sampling": {
+  "all_types_n3287_alpha_0_05": 0.027096419679039196,
+  "all_types_n3287_alpha_0_05_over_3": 0.019143817267044172,
+  "melanoma_alone_n216_alpha_0_05": 0.01244060912336531,
+  "melanoma_alone_n216_alpha_0_05_over_3": 0.00391240578247698,
+  "note": "iid model: one pooled threshold, true miss rate ~ Beta(r + 1, n - r); no per-type curves"
+ },
+ "models": {
+  "classic": {
+   "pool_cancers": {
+    "BCC": 712,
+    "MEL": 1171,
+    "SCC": 172
+   },
+   "pooled_threshold_all_types_0_05": {
+    "alpha": 0.05,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 186,
+    "mean_true_rate": 0.03612452343024894,
+    "n_all": 3287,
+    "n_mel": null,
+    "rate": 0.024,
+    "runs": 10000,
+    "se": 0.0015304901175767194,
+    "seed": 20261223
+   },
+   "pooled_threshold_all_types_0_05_over_3": {
+    "alpha": 0.016666666666666666,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 192,
+    "mean_true_rate": 0.03612452343024894,
+    "n_all": 3287,
+    "n_mel": null,
+    "rate": 0.0178,
+    "runs": 10000,
+    "se": 0.0013222390101641987,
+    "seed": 20261223
+   },
+   "pooled_threshold_melanoma_alone_0_05": {
+    "alpha": 0.05,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 17,
+    "mean_true_rate": 0.06008454312553373,
+    "n_mel": 216,
+    "rate": 0.212,
+    "runs": 10000,
+    "se": 0.004087248463208471,
+    "seed": 20261223
+   },
+   "pooled_threshold_melanoma_alone_0_05_over_3": {
+    "alpha": 0.016666666666666666,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 19,
+    "mean_true_rate": 0.06008454312553373,
+    "n_mel": 216,
+    "rate": 0.1196,
+    "runs": 10000,
+    "se": 0.003244932048595163,
+    "seed": 20261223
+   }
+  },
+  "dinov2_vitb14": {
+   "pool_cancers": {
+    "BCC": 712,
+    "MEL": 1171,
+    "SCC": 172
+   },
+   "pooled_threshold_all_types_0_05": {
+    "alpha": 0.05,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 186,
+    "mean_true_rate": 0.03611412150620095,
+    "n_all": 3287,
+    "n_mel": null,
+    "rate": 0.0221,
+    "runs": 10000,
+    "se": 0.0014700880925985354,
+    "seed": 20261223
+   },
+   "pooled_threshold_all_types_0_05_over_3": {
+    "alpha": 0.016666666666666666,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 192,
+    "mean_true_rate": 0.03611412150620095,
+    "n_all": 3287,
+    "n_mel": null,
+    "rate": 0.0167,
+    "runs": 10000,
+    "se": 0.0012814487894566838,
+    "seed": 20261223
+   },
+   "pooled_threshold_melanoma_alone_0_05": {
+    "alpha": 0.05,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 17,
+    "mean_true_rate": 0.05925533731853118,
+    "n_mel": 216,
+    "rate": 0.1992,
+    "runs": 10000,
+    "se": 0.003993987481202213,
+    "seed": 20261223
+   },
+   "pooled_threshold_melanoma_alone_0_05_over_3": {
+    "alpha": 0.016666666666666666,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 19,
+    "mean_true_rate": 0.05925533731853118,
+    "n_mel": 216,
+    "rate": 0.1134,
+    "runs": 10000,
+    "se": 0.0031708112526607447,
+    "seed": 20261223
+   }
+  },
+  "effnet_b3": {
+   "pool_cancers": {
+    "BCC": 712,
+    "MEL": 1171,
+    "SCC": 172
+   },
+   "pooled_threshold_all_types_0_05": {
+    "alpha": 0.05,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 186,
+    "mean_true_rate": 0.03598895081781103,
+    "n_all": 3287,
+    "n_mel": null,
+    "rate": 0.0226,
+    "runs": 10000,
+    "se": 0.0014862449327079303,
+    "seed": 20261223
+   },
+   "pooled_threshold_all_types_0_05_over_3": {
+    "alpha": 0.016666666666666666,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 192,
+    "mean_true_rate": 0.03598895081781103,
+    "n_all": 3287,
+    "n_mel": null,
+    "rate": 0.0157,
+    "runs": 10000,
+    "se": 0.0012431214743539747,
+    "seed": 20261223
+   },
+   "pooled_threshold_melanoma_alone_0_05": {
+    "alpha": 0.05,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 17,
+    "mean_true_rate": 0.05954944491887277,
+    "n_mel": 216,
+    "rate": 0.2128,
+    "runs": 10000,
+    "se": 0.0040928738069967415,
+    "seed": 20261223
+   },
+   "pooled_threshold_melanoma_alone_0_05_over_3": {
+    "alpha": 0.016666666666666666,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 19,
+    "mean_true_rate": 0.05954944491887277,
+    "n_mel": 216,
+    "rate": 0.1261,
+    "runs": 10000,
+    "se": 0.0033196203096137362,
+    "seed": 20261223
+   }
+  },
+  "panderm_base": {
+   "pool_cancers": {
+    "BCC": 712,
+    "MEL": 1171,
+    "SCC": 172
+   },
+   "pooled_threshold_all_types_0_05": {
+    "alpha": 0.05,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 186,
+    "mean_true_rate": 0.03604496832084584,
+    "n_all": 3287,
+    "n_mel": null,
+    "rate": 0.0254,
+    "runs": 10000,
+    "se": 0.0015733670900333462,
+    "seed": 20261223
+   },
+   "pooled_threshold_all_types_0_05_over_3": {
+    "alpha": 0.016666666666666666,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 192,
+    "mean_true_rate": 0.03604496832084584,
+    "n_all": 3287,
+    "n_mel": null,
+    "rate": 0.0169,
+    "runs": 10000,
+    "se": 0.001288968192004752,
+    "seed": 20261223
+   },
+   "pooled_threshold_melanoma_alone_0_05": {
+    "alpha": 0.05,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 17,
+    "mean_true_rate": 0.05877438087105038,
+    "n_mel": 216,
+    "rate": 0.1911,
+    "runs": 10000,
+    "se": 0.003931676360027616,
+    "seed": 20261223
+   },
+   "pooled_threshold_melanoma_alone_0_05_over_3": {
+    "alpha": 0.016666666666666666,
+    "curve": "per-type ISIC out-of-fold scores (plug-in empirical curve)",
+    "k_reject": 19,
+    "mean_true_rate": 0.05877438087105038,
+    "n_mel": 216,
+    "rate": 0.1065,
+    "runs": 10000,
+    "se": 0.003084764982944406,
+    "seed": 20261223
+   }
+  }
+ },
+ "runs": 10000,
+ "seed": 20261223
+}
