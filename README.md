@@ -6,7 +6,7 @@ On the familiar images it held: 2.5% of cancers were missed. On ordinary clinic 
 
 > **Research on public images. Not a medical tool.** Nothing here should guide anyone's care.
 
-**See everything at once:** download `skin-triage-site.html` from the [latest release](https://github.com/Parth-rait/skin-triage/releases/latest) and open it in a browser. It is one self-contained page with every result, the system architecture, an interactive version of the threshold rule and the test record. It works offline and contains no images of patients.
+**See everything at once: [open the results site](https://parth-rait.github.io/skin-triage/).** It is one self-contained page with every result, the system architecture, an interactive version of the threshold rule and the test record. It contains no images of patients. To use it offline, download `skin-triage-site.html` from the [latest release](https://github.com/Parth-rait/skin-triage/releases/latest) and open it in a browser.
 
 Archit Bhatia and Parth Rait · Plaksha University · December 2026
 
@@ -155,7 +155,7 @@ The tests cover the exact rule (allowed misses, the right order statistic, the 4
 
 | To see | Go to |
 |---|---|
-| Everything, interactive | `skin-triage-site.html` in the [latest release](https://github.com/Parth-rait/skin-triage/releases/latest) |
+| Everything, interactive | [the results site](https://parth-rait.github.io/skin-triage/), or `skin-triage-site.html` in the [latest release](https://github.com/Parth-rait/skin-triage/releases/latest) |
 | The study brief, no patient photos | [`reports/paper/Study_Brief_So_Far.pdf`](reports/paper/Study_Brief_So_Far.pdf) |
 | The figures on this page | [`reports/figures/`](reports/figures) |
 | This repository's ISIC results, with sources | [`docs/RESULTS.md`](docs/RESULTS.md), [`registry/results/`](registry/results) |
@@ -192,4 +192,4 @@ Only counts, rates and charts appear in this repository and on the site: no pati
 - The camera-or-threshold split, the 20 re-divisions, mixed-camera training and label-free warnings were added after the results were opened. They suggest; they do not prove.
 - No biostatistician or dermatologist has reviewed this work yet. The code was written and reviewed by Claude agents under the authors' direction.
 
-The results site is kept out of the repository because the repository's file check (`tools/check_tracked.py`) allows only text, PDF and paper-figure PNG files. It uses the Instrument Sans font under the SIL Open Font License 1.1.
+The results site is published from the latest release by `.github/workflows/pages.yml`; it is kept out of the repository itself because the repository's file check (`tools/check_tracked.py`) allows only text, PDF and paper-figure PNG files. It uses the Instrument Sans font under the SIL Open Font License 1.1.
