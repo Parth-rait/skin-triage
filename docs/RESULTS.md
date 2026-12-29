@@ -2,7 +2,7 @@
 
 **Research prototype only. Not for medical use.** As of 26 December 2026.
 
-The performance results in sections 1 to 3 are all on ISIC 2019. The same dataset was used, with separate lesions for each step, to train the scoring layers and the fine-tuned model and to set the threshold. The three study questions, H1 to H3, have **not** been run.
+The performance results in sections 1 to 3 are all on ISIC 2019. The same dataset was used, with separate lesions for each step, to train the scoring layers and the fine-tuned model and to set the threshold. The three study questions, H1 to H3, have not been run by this repository's pipeline. The study notebook's answers are in the [README](../README.md) and the [study brief](../reports/paper/Study_Brief_So_Far.pdf).
 
 ## 1. The promise
 
