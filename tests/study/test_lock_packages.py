@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from test_lock import _retag_with, _write, make_study_repo
+from test_lock import _live, _retag_with, _write, make_study_repo
 from triage.study import lock
 from triage.study.lock import LockError
 
@@ -64,15 +64,15 @@ def test_check_lock_passes_when_the_running_packages_match(tmp_path):
         if e["path"] == "env/requirements-cluster.txt":
             e["sha256"] = hashlib.sha256(req.read_bytes()).hexdigest()
     _retag_with(repo, doc)
-    report = lock.check_lock(repo, data, installed=lambda n: {"numpy": "2.5.1", "torch": "2.13.0"}.get(n, "3.1.2"))
+    report = lock.check_lock(repo, data, installed=lambda n: {"numpy": _live("numpy"), "torch": _live("torch")}.get(n, "3.1.2"))
     assert report.running["pandas"] == "3.1.2"
 
 
 def test_report_records_the_running_versions_of_numpy_and_torch(tmp_path):
     repo, data, _ = make_study_repo(tmp_path)
-    report = lock.check_lock(repo, data, installed=lambda n: {"numpy": "2.5.1", "torch": "2.13.0"}.get(n, "1.2.3"))
-    assert report.running["numpy"] == "2.5.1"
-    assert report.running["torch"] == "2.13.0"
+    report = lock.check_lock(repo, data, installed=lambda n: {"numpy": _live("numpy"), "torch": _live("torch")}.get(n, "1.2.3"))
+    assert report.running["numpy"] == _live("numpy")
+    assert report.running["torch"] == _live("torch")
 
 
 def test_a_package_pinned_twice_is_refused():
